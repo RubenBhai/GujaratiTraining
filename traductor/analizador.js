@@ -48,7 +48,7 @@
       // una clave sacada por raiz o base (no la palabra misma) recibe el significado con menos prioridad
       for (const w of ws) for (const k of claves(w)) poner(k, corta ? e : { estado: e.estado, es: '', tipo: 'frase', id: e.id }, rango, k === w ? 0 : -2);
     }
-    for (const [lema, es] of Object.entries(morf.significados || {})) poner(lema, { estado: 'sin_validar', es, tipo: 'palabra', id: 'verbo:' + lema }, 1);
+    for (const [lema, es] of Object.entries(morf.significados || {})) poner(lema, { estado: 'sin_validar', es, tipo: 'palabra', id: 'verbo:' + lema }, 1, 10);
     for (const r of (lexico.reglas || [])) for (const b of r.bien) for (const w of (b.match(GW) || [])) for (const k of claves(w)) poner(k, { estado: 'validado', es: '', tipo: 'regla', id: r.id }, 2);
     const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const reglas = (lexico.reglas || []).map(r => ({ ...r, rx: new RegExp('(?<![\\u0A80-\\u0AFF])(?:' + (r.patron || esc(r.mal)) + ')(?![\\u0A80-\\u0AFF])', 'g') }));

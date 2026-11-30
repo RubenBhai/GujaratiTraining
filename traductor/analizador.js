@@ -1,0 +1,86 @@
+'use strict';
+// analizador.js (Claude, 30-nov-2026) - Traductor ES -> GU, fase 2.
+// Separa un texto gujarati en palabras, reconoce formas conjugadas (કર્યું -> કરવું) y nombres con terminaciones
+// (મંડળમાં -> મંડળ), y marca cada palabra: conocida (validada), por_validar (esta en el lexico sin validar) o nueva.
+// Tambien avisa las reglas fijas (ભગવાન, ઈશુ, મુસા...). Sirve en Node (Railway) y en el navegador (PWA).
+(function (raiz) {
+  const GW = /[\u0A80-\u0AFF]+/g;
+  const RANGO = { validado: 2, duda: 1, sin_validar: 1, rechazado: -1 };
+  const PRIO = { regla: 5, gramatica: 4, palabra: 4, posposicion: 3, conector: 3, frase_adverbial: 3, frase: 1 };
+  function crear(morf, lexico) {
+    const raices = morf.raices.slice().sort((a, b) => b.length - a.length);
+    const irr = morf.irregulares;
+    const sufV = morf.sufijos_verbo.slice().sort((a, b) => b[0].length - a[0].length);
+    const sufN = morf.sufijos_nombre.slice().sort((a, b) => b.length - a.length);
+    const nov = new Set(morf.noverbos);
+    function verbo(w) {
+      if (nov.has(w)) return null;
+      if (irr[w]) return { lema: irr[w][0], slot: irr[w][1] };
+      for (const st of raices) {
+        if (!w.startsWith(st)) continue;
+        const r = w.slice(st.length);
+        for (const [suf, slot] of sufV) if (r === suf) return { lema: st + 'વું', slot };
+      }
+      return null;
+    }
+    function base(w) {
+      for (const s of sufN) if (w.endsWith(s) && w.length - s.length >= 2) return w.slice(0, -s.length);
+      return w;
+    }
+    function claves(w) {
+      const out = [w], v = verbo(w), b = base(w);
+      if (v) out.push(v.lema);
+      if (b !== w) out.push(b);
+      return out;
+    }
+    const idx = new Map();
+    function poner(k, e, rango, ajuste = 0) {
+      const a = idx.get(k);
+      const pe = e.es ? (PRIO[e.tipo] || 1) + ajuste : 0, pa = a ? (a.es ? (PRIO[a.tipo] || 1) : 0) : -1;
+      if (!a || rango > a.rango || (rango === a.rango && pe > pa)) idx.set(k, { rango, estado: e.estado, es: e.es || '', tipo: e.tipo, id: e.id, prio: pe });
+    }
+    for (const e of (lexico.entradas || [])) {
+      const rango = RANGO[e.estado] ?? 1;
+      if (rango < 0) continue;
+      const ws = (e.gu || '').match(GW) || [];
+      // solo una entrada de UNA palabra le da significado a la palabra; si es una frase de SQL, solo con una traduccion corta
+      const corta = ws.length === 1 && (e.tipo !== 'frase' || ((e.es || '').length <= 30 && (e.es || '').split(/\s+/).length <= 4));
+      // una clave sacada por raiz o base (no la palabra misma) recibe el significado con menos prioridad
+      for (const w of ws) for (const k of claves(w)) poner(k, corta ? e : { estado: e.estado, es: '', tipo: 'frase', id: e.id }, rango, k === w ? 0 : -2);
+    }
+    for (const [lema, es] of Object.entries(morf.significados || {})) poner(lema, { estado: 'sin_validar', es, tipo: 'palabra', id: 'verbo:' + lema }, 1);
+    for (const r of (lexico.reglas || [])) for (const b of r.bien) for (const w of (b.match(GW) || [])) for (const k of claves(w)) poner(k, { estado: 'validado', es: '', tipo: 'regla', id: r.id }, 2);
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const reglas = (lexico.reglas || []).map(r => ({ ...r, rx: new RegExp('(?<![\\u0A80-\\u0AFF])(?:' + (r.patron || esc(r.mal)) + ')(?![\\u0A80-\\u0AFF])', 'g') }));
+    function analizar(texto) {
+      const palabras = [], vistas = new Map();
+      for (const m of texto.matchAll(GW)) {
+        const w = m[0];
+        if (/^[\u0AE6-\u0AEF]+$/.test(w)) continue;
+        const v = verbo(w);
+        let mejor = null;
+        for (const k of claves(w)) {
+          const a = idx.get(k);
+          const s = x => (x.es ? 10 + (x.prio || 0) : 0);
+          if (a && (!mejor || a.rango > mejor.rango || (a.rango === mejor.rango && s(a) > s(mejor)))) mejor = a;
+        }
+        // conocida = validada; por_validar = el lexico le propone un significado; nueva = sin significado propio (a lo sumo vista dentro de una frase)
+        const estado = mejor && mejor.rango >= 2 ? 'conocida' : (mejor && mejor.es ? 'por_validar' : 'nueva');
+        const p = { forma: w, pos: m.index, lema: v ? v.lema : null, base: base(w), estado, es: mejor ? mejor.es : '', fuente: mejor ? mejor.tipo : '', en_frases: !!mejor };
+        palabras.push(p);
+        const k = p.lema || p.base;
+        const x = vistas.get(k) || { clave: k, formas: new Set(), veces: 0, estado, es: (p.lema && idx.get(p.lema) && idx.get(p.lema).es) || p.es };
+        x.formas.add(w); x.veces++; vistas.set(k, x);
+      }
+      const unicas = [...vistas.values()].map(x => ({ clave: x.clave, formas: [...x.formas], veces: x.veces, estado: x.estado, es: x.es }));
+      const cuenta = { conocida: 0, por_validar: 0, nueva: 0 };
+      for (const u of unicas) cuenta[u.estado]++;
+      const avisos = [];
+      for (const r of reglas) for (const m of texto.matchAll(r.rx)) avisos.push({ regla: r.id, encontrado: m[0], pos: m.index, sugerencia: r.bien, gravedad: r.gravedad, motivo: r.motivo });
+      return { total: palabras.length, cuenta, unicas, palabras, avisos };
+    }
+    return { analizar, verbo, base, claves, tamanoIndice: idx.size };
+  }
+  const api = { crear };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.AnalizadorGujarati = api;
+})(typeof self !== 'undefined' ? self : this);

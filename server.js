@@ -169,6 +169,11 @@ app.post('/api/evaluar-audio', async (req, res) => {
     }
 });
 
+// =====================================================================
+// TRADUCTOR ES -> GU (rutas privadas, con token; datos en DATA_DIR)
+// =====================================================================
+require('./traductor/rutas')(app, { generarConModelos, verificarAcceso });
+
 app.listen(PORT, () => {
     console.log(`Servidor corriendo con éxito en el puerto ${PORT}`);
 });

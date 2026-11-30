@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Traductor ES → GU</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhai+2:wght@600;700&family=Hind+Vadodara:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#170d12);--ink:light-dark(#1d1418,#f3e9ec);--soft:light-dark(#6b5a61,#bba9b0);--line:light-dark(#eadfe3,#3a2830);--panel:light-dark(#fbf6f8,#21141a);--mar:light-dark(#8b1538,#e0587e);--ind:light-dark(#24408e,#8fa6ee);--cur:#f2b300;--mark:light-dark(#ffe9a8,#5a4510)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hind Vadodara",system-ui,sans-serif}
+.pad{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header{background:#8b1538;color:#fff;padding-block:22px 18px;position:relative}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:14px;background:radial-gradient(circle,#f2b300 2.3px,transparent 2.8px) 0 50%/14px 14px repeat-x}
+h1{font:700 clamp(28px,4vw,40px)/1.05 "Baloo Bhai 2",sans-serif;margin:0}
+header p{margin:4px 0 0;color:#fbe9ef;font-size:15px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:28px 0 18px}
+nav button,.btn{font:600 15px/1 "Hind Vadodara",sans-serif;min-height:42px;padding:0 16px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+nav button[aria-selected=true]{background:var(--mar);border-color:var(--mar);color:#fff}
+.btn.pri{background:var(--ind);border-color:var(--ind);color:#fff}
+.btn:disabled{opacity:.5;cursor:wait}
+textarea,input[type=text],input[type=password],input[type=search]{width:100%;font:17px/1.5 "Hind Vadodara",sans-serif;border:1px solid color-mix(in srgb,var(--soft) 45%,transparent);border-radius:8px;padding:10px 12px;background:var(--bg);color:var(--ink)}
+textarea{min-height:140px;resize:vertical}
+label{display:block;font-weight:600;margin:12px 0 6px}
+.fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.estado{font-size:14px;color:var(--soft)}
+.caja{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:16px}
+.gu{font-size:21px;line-height:1.7}
+.es{color:var(--soft);font-size:15px}
+h2{font:700 22px/1.2 "Baloo Bhai 2",sans-serif;margin:22px 0 6px}
+.obs{border-left:4px solid var(--line);padding:6px 12px;margin:10px 0}
+.obs.prohibido{border-color:var(--mar)}.obs.preferido,.obs.revisar{border-color:var(--cur)}.obs.sugerencia,.obs.nota{border-color:var(--ind)}
+.obs b{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:14px;padding:2px 10px;font-size:15px}
+.chip.validado{border-color:var(--ind)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:14px;color:var(--soft);font-weight:600}
+td.g{font-size:19px;white-space:nowrap}
+.scroll{overflow-x:auto}
+.pill{font-size:13px;border-radius:10px;padding:1px 8px;white-space:nowrap}
+.pill.evitar{background:color-mix(in srgb,var(--mar) 34%,transparent)}.pill.nueva{background:color-mix(in srgb,var(--mar) 16%,transparent)}.pill.por_validar{background:color-mix(in srgb,var(--cur) 30%,transparent)}.pill.conocida{background:color-mix(in srgb,var(--ind) 18%,transparent)}
+details summary{cursor:pointer;color:var(--mar);margin-top:10px}
+[hidden]{display:none!important}
+@media(max-width:600px){td.g{white-space:normal}}
+</style>
+</head>
+<body>
+<header class="pad"><div class="wrap"><h1>Traductor ES → GU</h1><p>Léxico validado por Rubén, ejemplos reales y explicación de cada cambio.</p></div></header>
+<main class="pad"><div class="wrap">
+  <section id="login" hidden>
+    <h2>Entrar</h2>
+    <form id="f-login"><label for="u">Usuario</label><input id="u" type="text" autocomplete="username"><label for="p">Clave</label><input id="p" type="password" autocomplete="current-password">
+    <div class="fila"><button class="btn pri" type="submit">Entrar</button><span class="estado" id="e-login"></span></div></form>
+  </section>
+  <section id="app" hidden>
+    <nav role="tablist"><button data-t="traducir" aria-selected="true">Traducir</button><button data-t="revisar">Revisar</button><button data-t="analizar">Analizar</button><button data-t="lexico">Léxico</button><button data-t="datos">Datos</button></nav>
+    <div data-p="traducir"><label for="t-es">Texto en español</label><textarea id="t-es" lang="es" placeholder="Escribe o pega tu comentario en español."></textarea>
+      <div class="fila"><button class="btn pri" id="b-traducir">Traducir</button><span class="estado" id="e-traducir"></span></div><div id="r-traducir"></div></div>
+    <div data-p="revisar" hidden><label for="t-gu">Texto en gujarati</label><textarea id="t-gu" lang="gu"></textarea>
+      <div class="fila"><button class="btn pri" id="b-revisar">Revisar</button><span class="estado" id="e-revisar"></span></div><div id="r-revisar"></div></div>
+    <div data-p="analizar" hidden><label for="t-an">Material nuevo en gujarati</label><textarea id="t-an" lang="gu" placeholder="Pega un párrafo o un estudio entero: verás qué palabras ya están validadas y cuáles son nuevas."></textarea>
+      <div class="fila"><button class="btn pri" id="b-analizar">Analizar</button><span class="estado" id="e-analizar"></span></div><div id="r-analizar"></div></div>
+    <div data-p="lexico" hidden><label for="q">Buscar en el léxico (gujarati o español)</label><input id="q" type="search">
+      <div class="fila"><button class="btn pri" id="b-buscar">Buscar</button><button class="btn" id="b-validados">Ver validados</button><span class="estado" id="e-lexico"></span></div><div id="r-lexico"></div></div>
+    <div data-p="datos" hidden><div class="caja" id="r-estado">…</div>
+      <h2>Subir los datos privados</h2><p class="es">Los tres archivos están en tu PC, en <b>_claude\traductor\datos_railway</b>. Se guardan en el volumen de Railway, nunca en GitHub.</p>
+      <label for="d-morf">morfologia.json</label><input id="d-morf" type="file" accept=".json" data-n="morfologia.json">
+      <label for="d-lex">lexico.json</label><input id="d-lex" type="file" accept=".json" data-n="lexico.json">
+      <label for="d-mem">memoria.json</label><input id="d-mem" type="file" accept=".json" data-n="memoria.json">
+      <div class="fila"><button class="btn pri" id="b-subir">Subir</button><span class="estado" id="e-datos"></span></div>
+      <div class="fila"><button class="btn" id="b-bajar">Descargar el léxico</button><a id="a-bajar" hidden>lexico.json</a></div></div>
+  </section>
+</div></main>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let token = '';
+try { token = sessionStorage.getItem('tr_token') || ''; } catch (e) {}
+const ESTADO = { conocida: 'Validada', por_validar: 'Por validar', nueva: 'Nueva' };
+async function api(ruta, cuerpo, opciones = {}) {
+  const r = await fetch(ruta, { method: cuerpo === undefined ? 'GET' : 'POST', headers: Object.assign({ 'x-access-token': token }, cuerpo !== undefined && !(cuerpo instanceof Blob) ? { 'content-type': 'application/json' } : {}, opciones.headers || {}), body: cuerpo === undefined ? undefined : (cuerpo instanceof Blob ? cuerpo : JSON.stringify(cuerpo)) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { salir(); throw new Error('Tu sesión venció: entra de nuevo.'); }
+  if (!r.ok) throw new Error(j.error || ('Error ' + r.status));
+  return j;
+}
+function salir() { token = ''; try { sessionStorage.removeItem('tr_token'); } catch (e) {} $('#app').hidden = true; $('#login').hidden = false; }
+function entrar() { $('#login').hidden = true; $('#app').hidden = false; estado(); }
+async function ocupado(boton, nota, fn) { boton.disabled = true; nota.textContent = 'Trabajando…'; try { await fn(); nota.textContent = ''; } catch (e) { nota.textContent = e.message; } finally { boton.disabled = false; } }
+$('#f-login').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  try {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: $('#u').value, password: $('#p').value }) });
+    const j = await r.json();
+    if (!j.acceso) throw new Error(j.mensaje || 'No se pudo entrar.');
+    token = j.token; try { sessionStorage.setItem('tr_token', token); } catch (e) {}
+    $('#p').value = ''; entrar();
+  } catch (e) { $('#e-login').textContent = e.message; }
+});
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  document.querySelectorAll('[data-p]').forEach(p => { p.hidden = p.dataset.p !== b.dataset.t; });
+  if (b.dataset.t === 'datos') estado();
+}));
+function observaciones(rv) {
+  if (!rv.observaciones.length) return '<p class="es">Sin observaciones.</p>';
+  return rv.observaciones.map(o => `<div class="obs ${esc(o.gravedad)}"><b lang="gu">${esc(o.encontrado)}</b>${o.sugerencia ? ' → <b lang="gu">' + esc(o.sugerencia) + '</b>' : ''} <span class="es">(${esc(o.gravedad)})</span><div>${esc(o.explicacion)}</div>${o.ejemplo ? `<div class="es" lang="gu">Ejemplo: ${esc(o.ejemplo.gu)}</div>` : ''}</div>`).join('');
+}
+$('#b-traducir').addEventListener('click', ev => ocupado(ev.target, $('#e-traducir'), async () => {
+  const r = await api('/api/traducir', { texto: $('#t-es').value });
+  $('#r-traducir').innerHTML = `<div class="caja"><div class="gu" lang="gu" id="salida">${esc(r.traduccion)}</div><div class="fila"><button class="btn" id="b-copiar">Copiar</button><span class="estado" id="e-copiar"></span></div></div>
+    ${r.notas.length ? '<h2>Por qué</h2>' + r.notas.map(n => `<div class="obs sugerencia"><span class="es">${esc(n.es)}</span> → <b lang="gu">${esc(n.gu)}</b><div>${esc(n.por_que)}</div></div>`).join('') : ''}
+    <h2>Revisión</h2>${observaciones(r.revision)}${r.revision.nuevas.length ? `<p class="es">Palabras que no están en el léxico: <span lang="gu">${r.revision.nuevas.map(esc).join(', ')}</span></p>` : ''}
+    ${r.terminos.length ? `<h2>Términos del léxico</h2><div class="chips">${r.terminos.map(t => `<span class="chip ${esc(t.estado)}">${esc(t.es)} → <span lang="gu">${esc(t.gu)}</span></span>`).join('')}</div>` : ''}
+    <details><summary>Ejemplos reales que se usaron (${r.ejemplos.length})</summary>${r.ejemplos.map(e => `<div class="caja"><div class="gu" lang="gu">${esc(e.gu)}</div><div class="es">${esc(e.es)}</div></div>`).join('')}</details>`;
+  $('#b-copiar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(r.traduccion); $('#e-copiar').textContent = 'Copiado.'; } catch (e) { $('#e-copiar').textContent = 'No se pudo copiar: selecciónalo a mano.'; } });
+}));
+$('#b-revisar').addEventListener('click', ev => ocupado(ev.target, $('#e-revisar'), async () => {
+  const r = await api('/api/revisar', { texto: $('#t-gu').value });
+  $('#r-revisar').innerHTML = observaciones(r) + (r.nuevas.length ? `<p class="es">Palabras que no están en el léxico: <span lang="gu">${r.nuevas.map(esc).join(', ')}</span></p>` : '');
+}));
+function filaPalabra(u, evitar) {
+  const ev = evitar.has(u.clave);
+  return `<tr><td class="g" lang="gu">${esc(u.clave)}</td><td><span class="pill ${ev ? 'evitar' : esc(u.estado)}">${ev ? 'Evitar' : ESTADO[u.estado]}</span></td><td>${u.veces}</td>
+    <td><input type="text" value="${esc(u.es)}" aria-label="Significado de ${esc(u.clave)}" data-gu="${esc(u.clave)}"></td>
+    <td>${u.estado === 'conocida' || ev ? '' : `<button class="btn" data-validar="${esc(u.clave)}">Validar</button>`}</td></tr>`;
+}
+$('#b-analizar').addEventListener('click', ev => ocupado(ev.target, $('#e-analizar'), async () => {
+  const r = await api('/api/analizar', { texto: $('#t-an').value });
+  const orden = { nueva: 0, por_validar: 1, conocida: 2 };
+  const evitar = new Set(r.avisos.filter(a => a.gravedad !== 'nota').map(a => a.encontrado));
+  const us = r.unicas.sort((a, b) => orden[a.estado] - orden[b.estado] || b.veces - a.veces);
+  $('#r-analizar').innerHTML = `<div class="caja">${r.total} palabras · ${us.length} distintas · <b>${r.cuenta.nueva}</b> nuevas · ${r.cuenta.por_validar} por validar · ${r.cuenta.conocida} validadas</div>
+    ${r.avisos.length ? '<h2>Avisos</h2>' + r.avisos.map(a => `<div class="obs ${esc(a.gravedad)}"><b lang="gu">${esc(a.encontrado)}</b> → <b lang="gu">${esc(a.sugerencia.join(' o '))}</b><div>${esc(a.motivo)}</div></div>`).join('') : ''}
+    <h2>Palabras</h2><p class="es">Corrige el significado si hace falta y pulsa Validar: desde ese momento queda en el léxico.</p>
+    <div class="scroll"><table><thead><tr><th>Gujarati</th><th>Estado</th><th>Veces</th><th>Significado</th><th></th></tr></thead><tbody>${us.map(u => filaPalabra(u, evitar)).join('')}</tbody></table></div>`;
+}));
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-validar]'); if (!b) return;
+  const gu = b.dataset.validar, inp = b.closest('tr').querySelector('input[data-gu]');
+  if (!inp.value.trim()) { inp.focus(); return; }
+  b.disabled = true;
+  try { await api('/api/lexico', { gu, es: inp.value.trim(), tipo: 'palabra' }); b.textContent = 'Validada'; const p = b.closest('tr').querySelector('.pill'); p.className = 'pill conocida'; p.textContent = ESTADO.conocida; }
+  catch (e) { b.disabled = false; b.textContent = 'Reintentar'; }
+});
+function filaLexico(e) {
+  return `<tr><td class="g" lang="gu">${esc(e.gu)}</td><td>${esc(e.es)}</td><td>${esc(e.tipo)}</td><td><span class="pill ${e.estado === 'validado' ? 'conocida' : (e.estado === 'rechazado' ? 'nueva' : 'por_validar')}">${esc(e.estado)}</span></td>
+    <td><button class="btn" data-e="${esc(e.id)}" data-v="validado">Validar</button> <button class="btn" data-e="${esc(e.id)}" data-v="rechazado">Rechazar</button></td></tr>`;
+}
+async function buscar(params, boton) {
+  await ocupado(boton, $('#e-lexico'), async () => {
+    const r = await api('/api/lexico?' + new URLSearchParams(params));
+    $('#r-lexico').innerHTML = `<p class="es">${r.total} entradas${r.total > 100 ? ' (se muestran 100)' : ''}.</p><div class="scroll"><table><thead><tr><th>Gujarati</th><th>Español</th><th>Tipo</th><th>Estado</th><th></th></tr></thead><tbody>${r.entradas.map(filaLexico).join('')}</tbody></table></div>`;
+  });
+}
+$('#b-buscar').addEventListener('click', ev => buscar({ q: $('#q').value }, ev.target));
+$('#b-validados').addEventListener('click', ev => buscar({ estado: 'validado' }, ev.target));
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-e]'); if (!b) return;
+  b.disabled = true;
+  try { const r = await api('/api/lexico', { id: b.dataset.e, estado: b.dataset.v }); const p = b.closest('tr').querySelector('.pill'); p.textContent = r.entrada.estado; p.className = 'pill ' + (r.entrada.estado === 'validado' ? 'conocida' : 'nueva'); }
+  catch (e) { $('#e-lexico').textContent = e.message; } finally { b.disabled = false; }
+});
+async function estado() {
+  try { const r = await api('/api/traductor/estado'); $('#r-estado').textContent = r.listo ? `Datos cargados: ${r.entradas} entradas del léxico y ${r.pares} pares en la memoria.` : 'Todavía sin datos: ' + (r.error || ''); }
+  catch (e) { $('#r-estado').textContent = e.message; }
+}
+$('#b-subir').addEventListener('click', ev => ocupado(ev.target, $('#e-datos'), async () => {
+  const fs = [...document.querySelectorAll('input[type=file][data-n]')].filter(i => i.files.length);
+  if (!fs.length) throw new Error('Elige al menos un archivo.');
+  for (const i of fs) { $('#e-datos').textContent = 'Subiendo ' + i.dataset.n + '…'; await api('/api/datos/' + i.dataset.n, i.files[0], { headers: { 'content-type': 'application/octet-stream' } }); }
+  await estado();
+}));
+$('#b-bajar').addEventListener('click', async () => {
+  try { const j = await api('/api/lexico/descargar'); const a = $('#a-bajar'); a.href = URL.createObjectURL(new Blob([JSON.stringify(j)], { type: 'application/json' })); a.download = 'lexico.json'; a.hidden = false; a.textContent = 'Guardar lexico.json (' + j.entradas.length + ' entradas)'; }
+  catch (e) { $('#e-datos').textContent = e.message; }
+});
+if (token) entrar(); else salir();
+}
+</script>
+</body>
+</html>

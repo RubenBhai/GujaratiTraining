@@ -2,10 +2,18 @@
 // rutas.js (Claude, 30-nov-2026) - Rutas privadas del traductor ES -> GU.
 // Se registran desde server.js con: require('./traductor/rutas')(app, { generarConModelos, verificarAcceso });
 // Los datos (morfologia.json, lexico.json, memoria.json) viven en DATA_DIR (volumen de Railway), NUNCA en el repo.
-const fs = require('fs'), path = require('path'), express = require('express');
+// Acceso por papeles: administrador (usuarios en TRADUCTOR_ADMINS) y estudiante (el resto de USUARIOS_JSON).
+// El estudiante no ve oraciones del corpus (regla R8), no cambia el léxico común, no sube datos y tiene un límite
+// diario de traducciones (TRADUCTOR_LIMITE_DIA, 20 si no se pone). Cada usuario tiene su lista de palabras que ya sabe.
+// Modo abierto (3-dic-2026, decisión de Rubén: «por ahora abierto»): quien entra sin cuenta usa el traductor como
+// «público», con las mismas restricciones del estudiante (R8) y sin lista personal. Sin límite diario salvo que se
+// ponga TRADUCTOR_LIMITE_PUBLICO (por persona, según la IP). TRADUCTOR_ABIERTO=0 vuelve a pedir cuenta.
+// Si no se pone TRADUCTOR_ADMINS, toda cuenta de USUARIOS_JSON entra como administrador (igual que antes del 30-nov).
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), express = require('express');
 const Analizador = require('./analizador'), Memoria = require('./memoria'), Revisor = require('./revisor'), Traductor = require('./traductor');
 const ARCHIVOS = ['morfologia.json', 'lexico.json', 'memoria.json'];
-module.exports = function (app, { generarConModelos, verificarAcceso }) {
+const GW = /[઀-૿]+/g;
+module.exports = function (app, { generarConModelos }) {
   const DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'datos_privados');
   let D = null, error = null;
   function cargar() {
@@ -19,46 +27,154 @@ module.exports = function (app, { generarConModelos, verificarAcceso }) {
     } catch (e) { D = null; error = e.code === 'ENOENT' ? 'Faltan los archivos de datos en ' + DIR : e.message; console.log('Traductor sin datos: ' + error); }
   }
   cargar();
-  const listo = (req, res, next) => D ? next() : res.status(503).json({ error: 'El traductor todavía no tiene sus datos.', detalle: error });
+  const listo = (req, res, next) => D ? next() : res.status(503).json({ error: 'El traductor todavía no tiene sus datos.', detalle: esAdmin(req) ? error : undefined });
   const guardarLexico = () => { const tmp = path.join(DIR, 'lexico.json.tmp'); fs.writeFileSync(tmp, JSON.stringify(D.lexico)); fs.renameSync(tmp, path.join(DIR, 'lexico.json')); };
+
+  // ---------- Acceso por papeles ----------
+  const USUARIOS = (() => { try { return JSON.parse(process.env.USUARIOS_JSON || '{}'); } catch (e) { return {}; } })();
+  const ADMINS = new Set(String(process.env.TRADUCTOR_ADMINS || '').split(',').map(s => s.toLowerCase().trim()).filter(Boolean));
+  const SECRETO = process.env.TRADUCTOR_SECRETO || process.env.ACCESS_TOKEN || '';
+  const LIMITE_DIA = Math.max(1, Math.floor(Number(process.env.TRADUCTOR_LIMITE_DIA)) || 20);
+  const ABIERTO = process.env.TRADUCTOR_ABIERTO !== '0';
+  const LIMITE_PUBLICO = Math.max(0, Math.floor(Number(process.env.TRADUCTOR_LIMITE_PUBLICO)) || 0);
+  console.log(`Traductor: ${ABIERTO ? 'abierto (sin cuenta' + (LIMITE_PUBLICO ? ', ' + LIMITE_PUBLICO + ' traducciones al día' : ', sin límite') + ')' : 'solo con cuenta'}; administradores: ${ADMINS.size ? ADMINS.size : 'todas las cuentas'}.`);
+  const HORAS = 12;
+  const firmar = s => crypto.createHmac('sha256', 'traductor|' + SECRETO).update(s).digest('base64url');
+  const emitir = (u, rol) => { const c = Buffer.from(JSON.stringify({ u, rol, x: Date.now() + HORAS * 3600e3 })).toString('base64url'); return c + '.' + firmar(c); };
+  function leerLlave(t) {
+    const [c, f] = String(t || '').split('.');
+    if (!SECRETO || !c || !f) return null;
+    const a = Buffer.from(f), b = Buffer.from(firmar(c));
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    try { const p = JSON.parse(Buffer.from(c, 'base64url').toString('utf8')); return p.x > Date.now() && USUARIOS[p.u] ? p : null; } catch (e) { return null; }
+  }
+  const ipDe = req => String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+  const publico = req => ({ u: 'pub:' + crypto.createHash('sha256').update('traductor|' + ipDe(req)).digest('hex').slice(0, 16), rol: 'publico' });
+  const acceso = (soloAdmin = false) => (req, res, next) => {
+    const t = req.headers['x-access-token'], p = leerLlave(t);
+    if (!p && ABIERTO && !soloAdmin && !t) { req.usuario = publico(req); return next(); }
+    if (!p) return res.status(401).json({ error: 'No autorizado.' });
+    if (soloAdmin && p.rol !== 'admin') return res.status(403).json({ error: 'Esto solo lo puede hacer el administrador.' });
+    req.usuario = p; next();
+  };
+  const esAdmin = req => !!(req.usuario && req.usuario.rol === 'admin');
+  const esPublico = req => !!(req.usuario && req.usuario.rol === 'publico');
+  const fallos = new Map();
+  app.post('/api/traductor/login', (req, res) => {
+    const { username, password } = req.body || {};
+    const u = String(username || '').toLowerCase().trim(), clave = String(password || '').trim();
+    if (!u || !clave) return res.status(400).json({ acceso: false, mensaje: 'Faltan datos de ingreso.' });
+    if (!SECRETO) return res.status(503).json({ acceso: false, mensaje: 'El servidor no tiene configurado el acceso.' });
+    const f = fallos.get(u), ahora = Date.now();
+    if (f && f.n >= 5 && f.hasta > ahora) return res.status(429).json({ acceso: false, mensaje: 'Demasiados intentos. Espera 15 minutos.' });
+    if (!(USUARIOS[u] && USUARIOS[u] === clave)) {
+      const g = f && f.hasta > ahora ? f : { n: 0 };
+      g.n++; g.hasta = ahora + 15 * 60e3; fallos.set(u, g);
+      return res.status(401).json({ acceso: false, mensaje: 'Usuario o contraseña incorrectos.' });
+    }
+    fallos.delete(u);
+    const rol = (!ADMINS.size || ADMINS.has(u)) ? 'admin' : 'estudiante';
+    res.json({ acceso: true, rol, token: emitir(u, rol) });
+  });
+
+  // ---------- Límite diario (día de Panamá, UTC-5) ----------
+  const hoy = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+  const usos = new Map();
+  const usados = u => { const x = usos.get(u); return x && x.dia === hoy() ? x.n : 0; };
+  const sumar = (u, d) => {
+    if (usos.size > 5000) for (const [k, x] of usos) if (x.dia !== hoy()) usos.delete(k);
+    usos.set(u, { dia: hoy(), n: Math.max(0, usados(u) + d) });
+  };
+  const limiteDe = req => esAdmin(req) ? null : (esPublico(req) ? (LIMITE_PUBLICO || null) : LIMITE_DIA);
+  const restantes = req => { const l = limiteDe(req); return l === null ? null : Math.max(0, l - usados(req.usuario.u)); };
+
+  // ---------- Lo que ve el estudiante (regla R8: nada de oraciones del corpus) ----------
+  const palabrasGu = s => (String(s || '').match(GW) || []).length;
+  const sinEjemplos = r => (r && Array.isArray(r.observaciones)) ? Object.assign({}, r, { observaciones: r.observaciones.map(o => { const c = Object.assign({}, o); delete c.ejemplo; return c; }) }) : r;
+  const entradaCorta = e => ({ id: e.id, gu: e.gu, es: e.es, tipo: e.tipo, estado: e.estado });
+
+  // ---------- Lista personal: palabras que cada usuario ya sabe ----------
+  const DIR_U = path.join(DIR, 'usuarios');
+  const archivoDe = u => path.join(DIR_U, crypto.createHash('sha256').update('traductor|' + u).digest('hex').slice(0, 24) + '.json');
+  const mias = new Map();
+  function misPalabras(u) {
+    if (mias.has(u)) return mias.get(u);
+    let m = {};
+    try { m = JSON.parse(fs.readFileSync(archivoDe(u), 'utf8')).conocidas || {}; } catch (e) { m = {}; }
+    mias.set(u, m); return m;
+  }
+  function guardarMias(u, m) {
+    fs.mkdirSync(DIR_U, { recursive: true });
+    const f = archivoDe(u), tmp = f + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify({ conocidas: m })); fs.renameSync(tmp, f); mias.set(u, m);
+  }
+  function conMias(req, r) {
+    if (esPublico(req)) return { unicas: r.unicas, cuenta: r.cuenta };
+    const m = misPalabras(req.usuario.u);
+    if (!Object.keys(m).length) return { unicas: r.unicas, cuenta: r.cuenta };
+    const cuenta = { nueva: 0, por_validar: 0, conocida: 0 };
+    const unicas = r.unicas.map(x => (m[x.clave] && x.estado !== 'conocida') ? Object.assign({}, x, { estado: 'conocida', mia: true }) : (m[x.clave] ? Object.assign({}, x, { mia: true }) : x));
+    for (const x of unicas) cuenta[x.estado]++;
+    return { unicas, cuenta };
+  }
 
   app.get('/traductor', (req, res) => res.sendFile(path.join(__dirname, 'traductor.html')));
   app.get('/traductor/:archivo(analizador|memoria|revisor).js', (req, res) => res.type('application/javascript').sendFile(path.join(__dirname, req.params.archivo + '.js')));
-  app.get('/api/traductor/estado', verificarAcceso, (req, res) => res.json({ listo: !!D, error, entradas: D ? D.lexico.entradas.length : 0, pares: D ? D.mem.tamano : 0 }));
+  app.get('/api/traductor/estado', acceso(), (req, res) => res.json({
+    listo: !!D, error: esAdmin(req) ? error : undefined, rol: req.usuario.rol,
+    entradas: D ? D.lexico.entradas.length : 0, pares: D ? D.mem.tamano : 0,
+    restantes: restantes(req), limite: limiteDe(req), mias: esPublico(req) ? 0 : Object.keys(misPalabras(req.usuario.u)).length, abierto: ABIERTO
+  }));
 
-  app.post('/api/analizar', verificarAcceso, listo, (req, res) => {
+  app.post('/api/analizar', acceso(), listo, (req, res) => {
     const texto = String((req.body || {}).texto || '').slice(0, 50000);
     if (!texto.trim()) return res.status(400).json({ error: 'Falta el texto.' });
-    const r = D.an.analizar(texto);
-    res.json({ total: r.total, cuenta: r.cuenta, unicas: r.unicas, avisos: r.avisos });
+    const r = D.an.analizar(texto), m = conMias(req, r);
+    res.json({ total: r.total, cuenta: m.cuenta, unicas: m.unicas, avisos: r.avisos });
   });
-  app.post('/api/revisar', verificarAcceso, listo, (req, res) => {
+  app.post('/api/revisar', acceso(), listo, (req, res) => {
     const texto = String((req.body || {}).texto || '').slice(0, 20000);
     if (!texto.trim()) return res.status(400).json({ error: 'Falta el texto.' });
-    res.json(D.rev.revisar(texto));
+    const r = D.rev.revisar(texto);
+    if (esAdmin(req)) return res.json(r);
+    const m = esPublico(req) ? {} : misPalabras(req.usuario.u);
+    res.json(Object.assign(sinEjemplos(r), { nuevas: r.nuevas.filter(k => !m[k]) }));
   });
-  app.post('/api/memoria', verificarAcceso, listo, (req, res) => {
+  app.post('/api/memoria', acceso(true), listo, (req, res) => {
     const { texto, lado } = req.body || {};
     if (!texto) return res.status(400).json({ error: 'Falta el texto.' });
     res.json(D.mem.buscar(String(texto), { lado: lado === 'gu' ? 'gu' : 'es', k: Math.min(10, Number((req.body || {}).k) || 5) }));
   });
-  app.post('/api/traducir', verificarAcceso, listo, async (req, res) => {
+  app.post('/api/traducir', acceso(), listo, async (req, res) => {
     const texto = String((req.body || {}).texto || '');
     if (!texto.trim()) return res.status(400).json({ error: 'Falta el texto.' });
-    try { res.json(await Traductor.traducir({ texto, D, generarConModelos })); }
-    catch (e) {
+    const admin = esAdmin(req), u = req.usuario.u, lim = limiteDe(req);
+    if (!admin && texto.length > 3000) return res.status(400).json({ error: 'El texto es muy largo: hasta 3000 caracteres por traducción.' });
+    if (lim !== null && usados(u) >= lim) return res.status(429).json({ error: `Llegaste al límite de ${lim} traducciones de hoy. Mañana puedes seguir.`, restantes: 0 });
+    if (lim !== null) sumar(u, 1);
+    try {
+      const r = await Traductor.traducir({ texto, D, generarConModelos });
+      if (admin) return res.json(r);
+      res.json({
+        traduccion: r.traduccion, notas: r.notas,
+        terminos: r.terminos.filter(t => palabrasGu(t.gu) <= 4).map(t => ({ es: t.es, gu: t.gu, estado: t.estado, tipo: t.tipo })),
+        revision: sinEjemplos(r.revision), restantes: restantes(req)
+      });
+    } catch (e) {
+      if (lim !== null) sumar(u, -1);
       const status = e.status || (e.response && e.response.status);
       if (status === 503 || status === 429) return res.status(503).json({ error: 'Gemini está muy ocupado. Prueba de nuevo en unos segundos.', reintentar: true });
       console.error('Traductor:', e); res.status(500).json({ error: 'No se pudo traducir.' });
     }
   });
-  app.get('/api/lexico', verificarAcceso, listo, (req, res) => {
+  app.get('/api/lexico', acceso(), listo, (req, res) => {
     const q = String(req.query.q || '').trim().toLowerCase(), estado = String(req.query.estado || '');
     if (!q && !estado) return res.status(400).json({ error: 'Falta lo que buscas.' });
-    const r = D.lexico.entradas.filter(e => (!estado || e.estado === estado) && (!q || String(e.gu).includes(q) || String(e.es).toLowerCase().includes(q)));
-    res.json({ total: r.length, entradas: r.slice(0, 100) });
+    const admin = esAdmin(req);
+    const r = D.lexico.entradas.filter(e => (admin || palabrasGu(e.gu) <= 4) && (!estado || e.estado === estado) && (!q || String(e.gu).includes(q) || String(e.es).toLowerCase().includes(q)));
+    res.json({ total: r.length, entradas: admin ? r.slice(0, 100) : r.slice(0, 100).map(entradaCorta) });
   });
-  app.post('/api/lexico', verificarAcceso, listo, (req, res) => {
+  app.post('/api/lexico', acceso(true), listo, (req, res) => {
     const { id, estado, gu, es, tipo, nota } = req.body || {};
     const ok = ['validado', 'rechazado', 'duda', 'sin_validar'];
     if (estado && !ok.includes(estado)) return res.status(400).json({ error: 'Estado no válido.' });
@@ -79,8 +195,20 @@ module.exports = function (app, { generarConModelos, verificarAcceso }) {
     D.an = Analizador.crear(D.morf, D.lexico); D.rev = Revisor.crear({ lexico: D.lexico, analizador: D.an, memoria: D.mem }); D.idxEs = null;
     res.json({ ok: true, entrada: e });
   });
-  app.get('/api/lexico/descargar', verificarAcceso, listo, (req, res) => res.json(D.lexico));
-  app.post('/api/datos/:nombre', verificarAcceso, express.raw({ type: '*/*', limit: '40mb' }), (req, res) => {
+  const conCuenta = (req, res, next) => esPublico(req) ? res.status(403).json({ error: 'La lista personal necesita una cuenta.' }) : next();
+  app.get('/api/mis-palabras', acceso(), conCuenta, (req, res) => { const m = misPalabras(req.usuario.u); res.json({ total: Object.keys(m).length, palabras: Object.keys(m) }); });
+  app.post('/api/mis-palabras', acceso(), conCuenta, (req, res) => {
+    const { clave, quitar } = req.body || {};
+    const k = String(clave || '').trim();
+    if (!k || k.length > 60 || !/^[઀-૿]+$/.test(k)) return res.status(400).json({ error: 'Palabra no válida.' });
+    const m = Object.assign({}, misPalabras(req.usuario.u));
+    if (quitar) delete m[k]; else m[k] = hoy();
+    if (Object.keys(m).length > 20000) return res.status(400).json({ error: 'Tu lista ya está llena.' });
+    try { guardarMias(req.usuario.u, m); } catch (e) { return res.status(500).json({ error: 'No se pudo guardar tu lista.' }); }
+    res.json({ ok: true, total: Object.keys(m).length });
+  });
+  app.get('/api/lexico/descargar', acceso(true), listo, (req, res) => res.json(D.lexico));
+  app.post('/api/datos/:nombre', acceso(true), express.raw({ type: '*/*', limit: '40mb' }), (req, res) => {
     const n = req.params.nombre;
     if (!ARCHIVOS.includes(n)) return res.status(400).json({ error: 'Solo se aceptan: ' + ARCHIVOS.join(', ') });
     try {

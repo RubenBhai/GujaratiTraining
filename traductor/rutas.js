@@ -245,7 +245,9 @@ module.exports = function (app, { generarConModelos }) {
   app.get('/api/lexico/en-linea', listo, (req, res) => res.json({
     generado: new Date().toISOString(),
     reglas: (D.lexico.reglas || []).filter(r => String(r.id).startsWith('u-r-')),
-    entradas: D.lexico.entradas.filter(e => e.fecha || String(e.id).startsWith('u-')).map(e => ({ id: e.id, tipo: e.tipo, gu: e.gu, es: e.es, estado: e.estado, nota: e.nota, fuente: e.fuente, fecha: e.fecha }))
+    // de las frases largas (más de 4 palabras, que el público no ve en el léxico) solo va el estado, no el texto
+    entradas: D.lexico.entradas.filter(e => e.fecha || String(e.id).startsWith('u-')).map(e => (String(e.id).startsWith('u-') || palabrasGu(e.gu) <= 4)
+      ? { id: e.id, tipo: e.tipo, gu: e.gu, es: e.es, estado: e.estado, nota: e.nota, fuente: e.fuente, fecha: e.fecha } : { id: e.id, estado: e.estado, fecha: e.fecha })
   }));
   const conCuenta = (req, res, next) => esPublico(req) ? res.status(403).json({ error: 'La lista personal necesita una cuenta.' }) : next();
   app.get('/api/mis-palabras', acceso(), conCuenta, (req, res) => { const m = misPalabras(req.usuario.u); res.json({ total: Object.keys(m).length, palabras: Object.keys(m) }); });

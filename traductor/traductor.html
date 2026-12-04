@@ -46,6 +46,10 @@ th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertic
 th{font-size:14px;color:var(--soft);font-weight:600}
 td.g{font-size:19px;white-space:nowrap}
 .scroll{overflow-x:auto}
+.dos{display:grid;gap:0 14px}
+@media(min-width:640px){.dos{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+label.chk{display:flex;gap:8px;align-items:center;font-weight:500;margin:0}
+label.chk input{width:20px;height:20px}
 .pill{font-size:13px;border-radius:10px;padding:1px 8px;white-space:nowrap}
 .pill.evitar{background:color-mix(in srgb,var(--mar) 34%,transparent)}.pill.nueva{background:color-mix(in srgb,var(--mar) 16%,transparent)}.pill.por_validar{background:color-mix(in srgb,var(--cur) 30%,transparent)}.pill.conocida{background:color-mix(in srgb,var(--ind) 18%,transparent)}
 details summary{cursor:pointer;color:var(--mar);margin-top:10px}
@@ -70,7 +74,18 @@ details summary{cursor:pointer;color:var(--mar);margin-top:10px}
     <div data-p="analizar" hidden><label for="t-an">Material nuevo en gujarati</label><textarea id="t-an" lang="gu" placeholder="Pega un párrafo o un estudio entero: verás qué palabras ya están validadas y cuáles son nuevas."></textarea>
       <div class="fila"><button class="btn pri" id="b-analizar">Analizar</button><span class="estado" id="e-analizar"></span></div><div id="r-analizar"></div></div>
     <div data-p="lexico" hidden><label for="q">Buscar en el léxico (gujarati o español)</label><input id="q" type="search">
-      <div class="fila"><button class="btn pri" id="b-buscar">Buscar</button><button class="btn" id="b-validados">Ver validados</button><span class="estado" id="e-lexico"></span></div><div id="r-lexico"></div></div>
+      <div class="fila"><button class="btn pri" id="b-buscar">Buscar</button><button class="btn" id="b-validados">Ver validados</button><span class="estado" id="e-lexico"></span></div><div id="r-lexico"></div>
+      <h2>Palabras que no usamos</h2>
+      <p class="es">Cuando el traductor trae una palabra que no se usa en la congregación, aquí se anota cuál sí se usa. El traductor la evita y el revisor la marca.</p>
+      <form id="f-regla" class="caja" hidden>
+        <div class="dos"><div><label for="rg-mal">No usar (gujarati)</label><input id="rg-mal" type="text" lang="gu" autocomplete="off"></div>
+          <div><label for="rg-bien">Usar (gujarati)</label><input id="rg-bien" type="text" lang="gu" autocomplete="off"></div></div>
+        <label for="rg-es">En español (opcional: así el traductor también la usa)</label><input id="rg-es" type="text" autocomplete="off">
+        <label for="rg-motivo">Motivo (opcional)</label><input id="rg-motivo" type="text" autocomplete="off">
+        <div class="fila"><label class="chk"><input type="checkbox" id="rg-prohibido"> Prohibida (no solo «mejor no usarla»)</label></div>
+        <div class="fila"><button class="btn pri" type="submit">Guardar</button><span class="estado" id="e-regla"></span></div>
+      </form>
+      <div id="r-reglas"></div></div>
     <div data-p="datos" hidden><div class="caja" id="r-estado">…</div>
       <h2>Subir los datos privados</h2><p class="es">Los tres archivos están en tu PC, en <b>_claude\traductor\datos_railway</b>. Se guardan en el volumen de Railway, nunca en GitHub.</p>
       <label for="d-morf">morfologia.json</label><input id="d-morf" type="file" accept=".json" data-n="morfologia.json">
@@ -100,7 +115,7 @@ function verLogin() { $('#app').hidden = true; $('#login').hidden = false; $('#b
 function salir() { token = ''; rol = ''; try { sessionStorage.removeItem('tr_token'); sessionStorage.removeItem('tr_rol'); } catch (e) {} iniciar(); }
 function entrar() {
   $('#login').hidden = true; $('#app').hidden = false; $('#e-login').textContent = '';
-  $('nav [data-t="datos"]').hidden = !admin(); $('#aviso-publico').hidden = !publico();
+  $('nav [data-t="datos"]').hidden = !admin(); $('#aviso-publico').hidden = !publico(); $('#f-regla').hidden = !admin();
   const c = $('#b-cuenta'); c.hidden = false; c.textContent = publico() ? 'Entrar' : 'Salir'; c.title = publico() ? 'Entrar con tu cuenta (administrador)' : 'Cerrar tu sesión';
   if ($('nav [aria-selected="true"]').hidden) $('nav [data-t="traducir"]').click();
   estado();
@@ -128,6 +143,7 @@ document.querySelectorAll('nav button').forEach(b => b.addEventListener('click',
   document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
   document.querySelectorAll('[data-p]').forEach(p => { p.hidden = p.dataset.p !== b.dataset.t; });
   if (b.dataset.t === 'datos') estado();
+  if (b.dataset.t === 'lexico') reglas();
 }));
 function observaciones(rv) {
   if (!rv.observaciones.length) return '<p class="es">Sin observaciones.</p>';
@@ -207,6 +223,31 @@ document.addEventListener('click', async ev => {
   b.disabled = true;
   try { const r = await api('/api/lexico', { id: b.dataset.e, estado: b.dataset.v }); const p = b.closest('tr').querySelector('.pill'); p.textContent = r.entrada.estado; p.className = 'pill ' + (r.entrada.estado === 'validado' ? 'conocida' : 'nueva'); }
   catch (e) { $('#e-lexico').textContent = e.message; } finally { b.disabled = false; }
+});
+// Palabras que no usamos (3-dic-2026): reglas «no usar X → usar Y»; Rubén las agrega en línea y quedan guardadas en el servidor.
+async function reglas() {
+  try {
+    const r = await api('/api/reglas');
+    $('#r-reglas').innerHTML = r.reglas.length ? `<div class="scroll"><table><thead><tr><th>No usar</th><th>Usar</th><th>Motivo</th><th></th></tr></thead><tbody>${r.reglas.map(x => `<tr>
+      <td class="g" lang="gu">${esc(x.mal)}</td><td class="g" lang="gu">${esc((x.bien || []).join(' / '))}</td><td>${esc(x.motivo)}${x.gravedad === 'prohibido' ? ' <span class="pill evitar">Prohibida</span>' : ''}</td>
+      <td>${admin() && x.en_linea ? `<button class="btn" type="button" data-quitar="${esc(x.id)}">Quitar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="es">Todavía no hay ninguna.</p>';
+  } catch (e) { $('#r-reglas').textContent = e.message; }
+}
+$('#f-regla').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const boton = ev.target.querySelector('button[type=submit]');
+  ocupado(boton, $('#e-regla'), async () => {
+    await api('/api/reglas', { mal: $('#rg-mal').value, bien: $('#rg-bien').value, es: $('#rg-es').value, motivo: $('#rg-motivo').value, gravedad: $('#rg-prohibido').checked ? 'prohibido' : 'preferido' });
+    for (const id of ['rg-mal', 'rg-bien', 'rg-es', 'rg-motivo']) $('#' + id).value = '';
+    $('#rg-prohibido').checked = false;
+    await reglas();
+  }).then(() => { if (!$('#e-regla').textContent) $('#e-regla').textContent = 'Guardada.'; });
+});
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-quitar]'); if (!b) return;
+  b.disabled = true;
+  try { await api('/api/reglas/quitar', { id: b.dataset.quitar }); await reglas(); }
+  catch (e) { $('#e-regla').textContent = e.message; b.disabled = false; }
 });
 async function estado() {
   try { const r = await api('/api/traductor/estado'); cupo(r.restantes); $('#r-estado').textContent = r.listo ? `Datos cargados: ${r.entradas} entradas del léxico y ${r.pares} pares en la memoria.` : 'Todavía sin datos: ' + (r.error || ''); }

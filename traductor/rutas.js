@@ -203,6 +203,50 @@ module.exports = function (app, { generarConModelos }) {
     D.an = Analizador.crear(D.morf, D.lexico); D.rev = Revisor.crear({ lexico: D.lexico, analizador: D.an, memoria: D.mem }); D.idxEs = null;
     res.json({ ok: true, entrada: e });
   });
+  // Reglas en línea (3-dic-2026): Rubén registra «no usar X → usar Y» desde la pestaña Léxico. Se guardan en lexico.json
+  // del volumen (permanentes), con id «u-r-…»; lexico.py las recoge de /api/lexico/en-linea antes de generar un léxico nuevo.
+  const SUFIJOS = '(?:થી|માં|ને|નો|ની|નું|ના|એ|ો|ા|ી|ું|ોને|ોનો|ોની|ોનું|ોના|ોમાં|ોથી)?';
+  const escRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const soloGu = s => /^[઀-૿‌‍ ]+$/.test(s);
+  const reconstruir = () => { D.an = Analizador.crear(D.morf, D.lexico); D.rev = Revisor.crear({ lexico: D.lexico, analizador: D.an, memoria: D.mem }); D.idxEs = null; };
+  app.get('/api/reglas', acceso(), listo, (req, res) => res.json({ reglas: (D.lexico.reglas || []).map(r => ({ id: r.id, mal: r.mal, bien: r.bien, gravedad: r.gravedad, motivo: r.motivo, fecha: r.fecha || '', en_linea: String(r.id).startsWith('u-r-') })) }));
+  app.post('/api/reglas', acceso(true), listo, (req, res) => {
+    const b = req.body || {}, limpiar = x => String(x || '').trim().replace(/\s+/g, ' ');
+    const mal = limpiar(b.mal), bien = limpiar(b.bien), es = limpiar(b.es).slice(0, 120), motivo = limpiar(b.motivo).slice(0, 300);
+    if (!mal || !bien) return res.status(400).json({ error: 'Faltan la palabra que no se usa y la que sí se usa.' });
+    if (!soloGu(mal) || !soloGu(bien)) return res.status(400).json({ error: 'Escribe las dos en gujarati.' });
+    if (mal === bien) return res.status(400).json({ error: 'Las dos palabras son iguales.' });
+    D.lexico.reglas = D.lexico.reglas || [];
+    if (D.lexico.reglas.some(r => r.mal === mal)) return res.status(409).json({ error: `Ya hay una regla para ${mal}.` });
+    const hoy = new Date().toISOString().slice(0, 10), sello = Date.now().toString(36);
+    const regla = { id: 'u-r-' + sello, mal, patron: escRx(mal) + SUFIJOS, bien: [bien], gravedad: b.gravedad === 'prohibido' ? 'prohibido' : 'preferido',
+      motivo: motivo || `En la congregación se dice ${bien}${es ? ' («' + es + '»)' : ''}.`, fuente: 'rubén (en línea)', fecha: hoy };
+    const entrada = es ? { id: 'u-' + sello, tipo: bien.includes(' ') ? 'frase_adverbial' : 'palabra', gu: bien, es, estado: 'validado', fuente: 'rubén', fecha: hoy, nota: `En vez de ${mal}.` } : null;
+    D.lexico.reglas.push(regla); if (entrada) D.lexico.entradas.push(entrada);
+    try { guardarLexico(); } catch (err) {
+      D.lexico.reglas.pop(); if (entrada) D.lexico.entradas.pop();
+      return res.status(500).json({ error: 'No se pudo guardar la regla.' });
+    }
+    reconstruir();
+    res.json({ ok: true, regla, entrada });
+  });
+  app.post('/api/reglas/quitar', acceso(true), listo, (req, res) => {
+    const id = String((req.body || {}).id || '');
+    if (!id.startsWith('u-r-')) return res.status(400).json({ error: 'Solo se pueden quitar las reglas agregadas en línea.' });
+    const i = (D.lexico.reglas || []).findIndex(r => r.id === id);
+    if (i < 0) return res.status(404).json({ error: 'No existe esa regla.' });
+    const [quitada] = D.lexico.reglas.splice(i, 1);
+    try { guardarLexico(); } catch (err) { D.lexico.reglas.splice(i, 0, quitada); return res.status(500).json({ error: 'No se pudo guardar.' }); }
+    reconstruir();
+    res.json({ ok: true });
+  });
+  // Lo agregado o cambiado en línea (reglas y entradas, nunca oraciones del corpus), para que lexico.py lo junte con el
+  // léxico de la PC antes de generar uno nuevo: así subir un lexico.json no borra lo hecho en la página.
+  app.get('/api/lexico/en-linea', listo, (req, res) => res.json({
+    generado: new Date().toISOString(),
+    reglas: (D.lexico.reglas || []).filter(r => String(r.id).startsWith('u-r-')),
+    entradas: D.lexico.entradas.filter(e => e.fecha || String(e.id).startsWith('u-')).map(e => ({ id: e.id, tipo: e.tipo, gu: e.gu, es: e.es, estado: e.estado, nota: e.nota, fuente: e.fuente, fecha: e.fecha }))
+  }));
   const conCuenta = (req, res, next) => esPublico(req) ? res.status(403).json({ error: 'La lista personal necesita una cuenta.' }) : next();
   app.get('/api/mis-palabras', acceso(), conCuenta, (req, res) => { const m = misPalabras(req.usuario.u); res.json({ total: Object.keys(m).length, palabras: Object.keys(m) }); });
   app.post('/api/mis-palabras', acceso(), conCuenta, (req, res) => {

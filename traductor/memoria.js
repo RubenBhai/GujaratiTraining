@@ -1,16 +1,16 @@
 'use strict';
-// memoria.js (Claude, 30-nov-2026) - Traductor ES -> GU: memoria de traduccion.
+// memoria.js (Claude, 30-nov-2026; 4-dic: las palabras con ZWJ/ZWNJ ya no se parten) - Traductor ES -> GU: memoria de traduccion.
 // Busca en los pares (corpus + frases de SQL) los mas parecidos a un texto, por palabras compartidas (BM25).
 // lado 'es' para traducir (busca por el espanol), 'gu' para revisar (busca por el gujarati).
 (function (raiz) {
   const STOP = new Set(('el la los las un una unos unas de del al a en y o u e que con por para se le les lo me te nos su sus es son fue ser esta estan ' +
     'está están han ha no ya muy más pero como cuando si este esta estos estas ese esa eso esto sobre entre hasta').split(' '));
-  const EW = /[a-záéíóúñü]+/g, GW = /[\u0A80-\u0AFF]+/g;
+  const EW = /[a-záéíóúñü]+/g, GW = /[\u0A80-\u0AFF\u200C\u200D]+/g;
   function tokEs(s) {
     return (s.toLowerCase().match(EW) || []).filter(w => w.length > 2 && !STOP.has(w))
       .map(w => (w.length > 4 && w.endsWith('es')) ? w.slice(0, -2) : ((w.length > 3 && w.endsWith('s')) ? w.slice(0, -1) : w));
   }
-  function tokGu(s) { return (s.match(GW) || []).filter(w => !/^[\u0AE6-\u0AEF]+$/.test(w)); }
+  function tokGu(s) { return (s.match(GW) || []).map(w => w.replace(/[\u200C\u200D]/g, '')).filter(w => w && !/^[\u0AE6-\u0AEF]+$/.test(w)); }
   function crear(pares) {
     const N = pares.length;
     function indice(tok, campo) {

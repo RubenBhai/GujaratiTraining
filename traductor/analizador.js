@@ -1,10 +1,14 @@
 'use strict';
-// analizador.js (Claude, 30-nov-2026; 3-dic: una palabra validada dentro de una frase conserva su significado; las palabras de función mandan por su forma exacta) - Traductor ES -> GU, fase 2.
+// analizador.js (Claude, 30-nov-2026; 3-dic: una palabra validada dentro de una frase conserva su significado; las palabras de función mandan por su forma exacta;
+// 4-dic: las palabras con el carácter invisible ZWJ/ZWNJ, como અદ્‍ભુત o લગ્‍ન, ya no se parten en dos) - Traductor ES -> GU, fase 2.
 // Separa un texto gujarati en palabras, reconoce formas conjugadas (કર્યું -> કરવું) y nombres con terminaciones
 // (મંડળમાં -> મંડળ), y marca cada palabra: conocida (validada), por_validar (esta en el lexico sin validar) o nueva.
 // Tambien avisa las reglas fijas (ભગવાન, ઈશુ, મુસા...). Sirve en Node (Railway) y en el navegador (PWA).
 (function (raiz) {
-  const GW = /[\u0A80-\u0AFF]+/g;
+  // ZWJ (U+200D) y ZWNJ (U+200C) van dentro de algunas palabras (અદ્‍ભુત, લગ્‍ન): son parte de la palabra al separar,
+  // y se quitan para buscarla en el léxico (norm), así «અદ્‍ભુત» y «અદ્ભુત» son la misma clave.
+  const GW = /[\u0A80-\u0AFF\u200C\u200D]+/g;
+  const norm = w => w.replace(/[\u200C\u200D]/g, '');
   const RANGO = { validado: 2, duda: 1, sin_validar: 1, rechazado: -1 };
   const PRIO = { regla: 5, gramatica: 4, palabra: 4, posposicion: 3, conector: 3, frase_adverbial: 3, frase: 1 };
   function crear(morf, lexico) {
@@ -48,7 +52,7 @@
     for (const e of (lexico.entradas || [])) {
       const rango = RANGO[e.estado] ?? 1;
       if (rango < 0) continue;
-      const ws = (e.gu || '').match(GW) || [];
+      const ws = ((e.gu || '').match(GW) || []).map(norm).filter(Boolean);
       // solo una entrada de UNA palabra le da significado a la palabra; si es una frase de SQL, solo con una traduccion corta
       const corta = ws.length === 1 && (e.tipo !== 'frase' || ((e.es || '').length <= 30 && (e.es || '').split(/\s+/).length <= 4));
       if (ws.length === 1 && e.es && !/^sql:/.test(e.fuente || '') && (e.tipo === 'gramatica' || rango >= 2)) elegir(idxExacta, ws[0], e, rango, 0);
@@ -57,17 +61,17 @@
       for (const w of ws) for (const k of claves(w)) if (e.tipo !== 'gramatica' || k === w) poner(k, corta ? e : { estado: e.estado, es: '', tipo: 'frase', id: e.id }, rango, k === w ? 0 : -2);
     }
     for (const [lema, es] of Object.entries(morf.significados || {})) poner(lema, { estado: 'sin_validar', es, tipo: 'palabra', id: 'verbo:' + lema }, 1, 10);
-    for (const r of (lexico.reglas || [])) for (const b of r.bien) for (const w of (b.match(GW) || [])) for (const k of claves(w)) poner(k, { estado: 'validado', es: '', tipo: 'regla', id: r.id }, 2);
+    for (const r of (lexico.reglas || [])) for (const b of r.bien) for (const w of (b.match(GW) || []).map(norm).filter(Boolean)) for (const k of claves(w)) poner(k, { estado: 'validado', es: '', tipo: 'regla', id: r.id }, 2);
     // Una palabra validada solo por ir dentro de una frase o de una regla (હોવું, por «તેમ છતાં») conserva su estado y toma
     // el significado de la mejor fuente que tenga uno («ser, estar, haber», de la morfología). Antes quedaba en blanco.
     for (const [k, a] of idx) if (a.rango >= 2 && !a.es && idxEs.has(k)) { const b = idxEs.get(k); idx.set(k, Object.assign({}, a, { es: b.es, prio: b.prio })); }
     const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const reglas = (lexico.reglas || []).map(r => ({ ...r, rx: new RegExp('(?<![\\u0A80-\\u0AFF])(?:' + (r.patron || esc(r.mal)) + ')(?![\\u0A80-\\u0AFF])', 'g') }));
+    const reglas = (lexico.reglas || []).map(r => ({ ...r, rx: new RegExp('(?<![\\u0A80-\\u0AFF\\u200C\\u200D])(?:' + (r.patron || esc(r.mal)) + ')(?![\\u0A80-\\u0AFF\\u200C\\u200D])', 'g') }));
     function analizar(texto) {
       const palabras = [], vistas = new Map();
       for (const m of texto.matchAll(GW)) {
-        const w = m[0];
-        if (/^[\u0AE6-\u0AEF]+$/.test(w)) continue;
+        const forma = m[0], w = norm(forma);
+        if (!w || /^[\u0AE6-\u0AEF]+$/.test(w)) continue;
         const v = verbo(w);
         // Una forma con significado curado manda por sí misma y no por su base: તેમને es «a él o ella (con respeto)», no
         // «તેમ» (= como) + ને. Su estado sigue siendo el de esa forma (validada si va en una frase validada).
@@ -80,11 +84,11 @@
         }
         // conocida = validada; por_validar = el lexico le propone un significado; nueva = sin significado propio (a lo sumo vista dentro de una frase)
         const estado = mejor && mejor.rango >= 2 ? 'conocida' : (mejor && mejor.es ? 'por_validar' : 'nueva');
-        const p = { forma: w, pos: m.index, lema: v ? v.lema : null, base: base(w), estado, es: mejor ? mejor.es : '', fuente: mejor ? mejor.tipo : '', en_frases: !!mejor };
+        const p = { forma, pos: m.index, lema: v ? v.lema : null, base: base(w), estado, es: mejor ? mejor.es : '', fuente: mejor ? mejor.tipo : '', en_frases: !!mejor };
         palabras.push(p);
         const k = p.lema || (g ? w : p.base);
         const x = vistas.get(k) || { clave: k, formas: new Set(), veces: 0, estado, es: (p.lema && idx.get(p.lema) && idx.get(p.lema).es) || p.es };
-        x.formas.add(w); x.veces++; vistas.set(k, x);
+        x.formas.add(forma); x.veces++; vistas.set(k, x);
       }
       const unicas = [...vistas.values()].map(x => ({ clave: x.clave, formas: [...x.formas], veces: x.veces, estado: x.estado, es: x.es }));
       const cuenta = { conocida: 0, por_validar: 0, nueva: 0 };

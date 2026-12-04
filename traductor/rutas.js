@@ -148,6 +148,9 @@ module.exports = function (app, { generarConModelos }) {
   // Prueba de modelos (3-dic-2026): el cuerpo puede pedir uno de estos (todos Flash, de costo parecido); otro se ignora.
   // La respuesta dice qué modelo contestó y cuántos milisegundos tardó.
   const MODELOS_PRUEBA = new Set(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash']);
+  // Modelos del traductor (3-dic-2026, elección de Rubén tras la prueba: 3.5 Flash-Lite, ~1 s por traducción en vez de ~16 s;
+  // si falla, gemini-2.5-flash). TRADUCTOR_MODELOS los cambia sin tocar el código. El evaluador de lectura sigue con GEMINI_MODELS.
+  const MODELOS_TRADUCTOR = (process.env.TRADUCTOR_MODELOS || 'gemini-3.5-flash-lite,gemini-2.5-flash').split(',').map(m => m.trim()).filter(Boolean);
   app.post('/api/traducir', acceso(), listo, async (req, res) => {
     const texto = String((req.body || {}).texto || '');
     const pedido = String((req.body || {}).modelo || ''), modelo = MODELOS_PRUEBA.has(pedido) ? pedido : undefined, t0 = Date.now();
@@ -157,7 +160,7 @@ module.exports = function (app, { generarConModelos }) {
     if (lim !== null && usados(u) >= lim) return res.status(429).json({ error: `Llegaste al límite de ${lim} traducciones de hoy. Mañana puedes seguir.`, restantes: 0 });
     if (lim !== null) sumar(u, 1);
     try {
-      const r = await Traductor.traducir({ texto, D, generarConModelos, modelo });
+      const r = await Traductor.traducir({ texto, D, generarConModelos, modelo, modelos: MODELOS_TRADUCTOR });
       const ms = Date.now() - t0;
       if (admin) return res.json(Object.assign(r, { ms }));
       res.json({

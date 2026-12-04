@@ -45,14 +45,14 @@ function armarPrompt(texto, lexico, terms, ejemplos) {
     'Las notas explican de 2 a 5 decisiones importantes: términos, cambios de estructura o de estilo.'
   ].filter(x => x !== '').join('\n');
 }
-async function traducir({ texto, D, generarConModelos, modelo }) {
+async function traducir({ texto, D, generarConModelos, modelo, modelos }) {
   texto = String(texto || '').trim().slice(0, 4000);
   if (!D.idxEs) D.idxEs = indiceEs(D.lexico);
   const terms = terminos(texto, D.idxEs);
   const ejemplos = D.mem.buscar(texto, { lado: 'es', k: 6, soloCorpus: true });
   const prompt = armarPrompt(texto, D.lexico, terms, ejemplos);
-  // modelo (3-dic-2026): solo para la prueba de modelos; sin él se usa la lista del servidor
-  const r = await generarConModelos({ contents: [{ role: 'user', parts: [{ text: prompt }] }], config: { responseMimeType: 'application/json' } }, modelo ? [modelo] : undefined);
+  // modelos (3-dic-2026): la lista propia del traductor; modelo: uno solo, para la prueba de modelos
+  const r = await generarConModelos({ contents: [{ role: 'user', parts: [{ text: prompt }] }], config: { responseMimeType: 'application/json' } }, modelo ? [modelo] : modelos);
   let t = String(r.text || '').replace(/```json/gi, '').replace(/```/g, '').trim();
   const a = t.indexOf('{'), b = t.lastIndexOf('}');
   if (a !== -1 && b > a) t = t.slice(a, b + 1);

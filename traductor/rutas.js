@@ -145,26 +145,31 @@ module.exports = function (app, { generarConModelos }) {
     if (!texto) return res.status(400).json({ error: 'Falta el texto.' });
     res.json(D.mem.buscar(String(texto), { lado: lado === 'gu' ? 'gu' : 'es', k: Math.min(10, Number((req.body || {}).k) || 5) }));
   });
+  // Prueba de modelos (3-dic-2026): el cuerpo puede pedir uno de estos (todos Flash, de costo parecido); otro se ignora.
+  // La respuesta dice qué modelo contestó y cuántos milisegundos tardó.
+  const MODELOS_PRUEBA = new Set(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash']);
   app.post('/api/traducir', acceso(), listo, async (req, res) => {
     const texto = String((req.body || {}).texto || '');
+    const pedido = String((req.body || {}).modelo || ''), modelo = MODELOS_PRUEBA.has(pedido) ? pedido : undefined, t0 = Date.now();
     if (!texto.trim()) return res.status(400).json({ error: 'Falta el texto.' });
     const admin = esAdmin(req), u = req.usuario.u, lim = limiteDe(req);
     if (!admin && texto.length > 3000) return res.status(400).json({ error: 'El texto es muy largo: hasta 3000 caracteres por traducción.' });
     if (lim !== null && usados(u) >= lim) return res.status(429).json({ error: `Llegaste al límite de ${lim} traducciones de hoy. Mañana puedes seguir.`, restantes: 0 });
     if (lim !== null) sumar(u, 1);
     try {
-      const r = await Traductor.traducir({ texto, D, generarConModelos });
-      if (admin) return res.json(r);
+      const r = await Traductor.traducir({ texto, D, generarConModelos, modelo });
+      const ms = Date.now() - t0;
+      if (admin) return res.json(Object.assign(r, { ms }));
       res.json({
         traduccion: r.traduccion, notas: r.notas,
         terminos: r.terminos.filter(t => palabrasGu(t.gu) <= 4).map(t => ({ es: t.es, gu: t.gu, estado: t.estado, tipo: t.tipo })),
-        revision: sinEjemplos(r.revision), restantes: restantes(req)
+        revision: sinEjemplos(r.revision), restantes: restantes(req), modelo: r.modelo, ms
       });
     } catch (e) {
       if (lim !== null) sumar(u, -1);
       const status = e.status || (e.response && e.response.status);
       if (status === 503 || status === 429) return res.status(503).json({ error: 'Gemini está muy ocupado. Prueba de nuevo en unos segundos.', reintentar: true });
-      console.error('Traductor:', e); res.status(500).json({ error: 'No se pudo traducir.' });
+      console.error('Traductor:', e); res.status(500).json(Object.assign({ error: 'No se pudo traducir.' }, modelo ? { modelo, detalle: status || 'error' } : {}));
     }
   });
   app.get('/api/lexico', acceso(), listo, (req, res) => {

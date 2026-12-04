@@ -53,11 +53,15 @@ function esperar(ms) {
 // Modelos en orden de preferencia; si uno no existe o no acepta la petición (400/403/404), se prueba el siguiente.
 const MODELOS = (process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-2.5-flash').split(',').map(function(m){ return m.trim(); }).filter(Boolean);
 
-async function generarConModelos(peticion) {
+// 3-dic-2026: `modelos` (opcional) cambia la lista solo para esa llamada (prueba de modelos del traductor) y la respuesta
+// dice en `modeloUsado` qué modelo contestó.
+async function generarConModelos(peticion, modelos) {
     let ultimoError;
-    for (const modelo of MODELOS) {
+    for (const modelo of (Array.isArray(modelos) && modelos.length ? modelos : MODELOS)) {
         try {
-            return await generarConReintentos(Object.assign({}, peticion, { model: modelo }));
+            const respuesta = await generarConReintentos(Object.assign({}, peticion, { model: modelo }));
+            try { respuesta.modeloUsado = modelo; } catch (e) {}
+            return respuesta;
         } catch (error) {
             ultimoError = error;
             const status = error.status || (error.response && error.response.status);

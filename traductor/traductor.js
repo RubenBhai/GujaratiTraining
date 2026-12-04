@@ -45,18 +45,19 @@ function armarPrompt(texto, lexico, terms, ejemplos) {
     'Las notas explican de 2 a 5 decisiones importantes: términos, cambios de estructura o de estilo.'
   ].filter(x => x !== '').join('\n');
 }
-async function traducir({ texto, D, generarConModelos }) {
+async function traducir({ texto, D, generarConModelos, modelo }) {
   texto = String(texto || '').trim().slice(0, 4000);
   if (!D.idxEs) D.idxEs = indiceEs(D.lexico);
   const terms = terminos(texto, D.idxEs);
   const ejemplos = D.mem.buscar(texto, { lado: 'es', k: 6, soloCorpus: true });
   const prompt = armarPrompt(texto, D.lexico, terms, ejemplos);
-  const r = await generarConModelos({ contents: [{ role: 'user', parts: [{ text: prompt }] }], config: { responseMimeType: 'application/json' } });
+  // modelo (3-dic-2026): solo para la prueba de modelos; sin él se usa la lista del servidor
+  const r = await generarConModelos({ contents: [{ role: 'user', parts: [{ text: prompt }] }], config: { responseMimeType: 'application/json' } }, modelo ? [modelo] : undefined);
   let t = String(r.text || '').replace(/```json/gi, '').replace(/```/g, '').trim();
   const a = t.indexOf('{'), b = t.lastIndexOf('}');
   if (a !== -1 && b > a) t = t.slice(a, b + 1);
   const j = JSON.parse(t);
   const revision = D.rev.revisar(j.traduccion || '');
-  return { traduccion: j.traduccion || '', notas: Array.isArray(j.notas) ? j.notas : [], terminos: terms, ejemplos, revision };
+  return { traduccion: j.traduccion || '', notas: Array.isArray(j.notas) ? j.notas : [], terminos: terms, ejemplos, revision, modelo: r.modeloUsado || '' };
 }
 module.exports = { traducir, indiceEs, terminos, armarPrompt };

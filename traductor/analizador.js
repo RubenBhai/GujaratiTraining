@@ -1,5 +1,5 @@
 'use strict';
-// analizador.js (Claude, 30-nov-2026; 3-dic: una palabra validada dentro de una frase conserva su significado) - Traductor ES -> GU, fase 2.
+// analizador.js (Claude, 30-nov-2026; 3-dic: una palabra validada dentro de una frase conserva su significado; las palabras de función mandan por su forma exacta) - Traductor ES -> GU, fase 2.
 // Separa un texto gujarati en palabras, reconoce formas conjugadas (કર્યું -> કરવું) y nombres con terminaciones
 // (મંડળમાં -> મંડળ), y marca cada palabra: conocida (validada), por_validar (esta en el lexico sin validar) o nueva.
 // Tambien avisa las reglas fijas (ભગવાન, ઈશુ, મુસા...). Sirve en Node (Railway) y en el navegador (PWA).
@@ -36,7 +36,9 @@
     // idx: la mejor fuente de cada clave (decide el estado). idxEs (3-dic-2026): la mejor fuente que trae significado para
     // esa misma palabra o su verbo (no la que llega por la base de una forma con terminación: યહોવામાં = «en Jehová»), y nunca
     // una frase de SQL: Rubén (3-dic) dice que tienen muchas inexactitudes (હંમેશ, સૌ, વાર, મોટે salían mal).
-    const idx = new Map(), idxEs = new Map();
+    // idxExacta (3-dic-2026, noche): el significado curado de una forma exacta (una palabra de la gramática del léxico, o
+    // una entrada validada de una sola palabra). Esas formas mandan por sí mismas y no por su base.
+    const idx = new Map(), idxEs = new Map(), idxExacta = new Map();
     function elegir(m, k, e, rango, ajuste) {
       const a = m.get(k);
       const pe = e.es ? (PRIO[e.tipo] || 1) + ajuste : 0, pa = a ? (a.es ? (PRIO[a.tipo] || 1) : 0) : -1;
@@ -49,8 +51,10 @@
       const ws = (e.gu || '').match(GW) || [];
       // solo una entrada de UNA palabra le da significado a la palabra; si es una frase de SQL, solo con una traduccion corta
       const corta = ws.length === 1 && (e.tipo !== 'frase' || ((e.es || '').length <= 30 && (e.es || '').split(/\s+/).length <= 4));
+      if (ws.length === 1 && e.es && !/^sql:/.test(e.fuente || '') && (e.tipo === 'gramatica' || rango >= 2)) elegir(idxExacta, ws[0], e, rango, 0);
       // una clave sacada por raiz o base (no la palabra misma) recibe el significado con menos prioridad
-      for (const w of ws) for (const k of claves(w)) poner(k, corta ? e : { estado: e.estado, es: '', tipo: 'frase', id: e.id }, rango, k === w ? 0 : -2);
+      // una palabra de la gramática vale solo para su forma exacta (કરી no le da su significado al verbo કરવું, ni બીજી a બીજ)
+      for (const w of ws) for (const k of claves(w)) if (e.tipo !== 'gramatica' || k === w) poner(k, corta ? e : { estado: e.estado, es: '', tipo: 'frase', id: e.id }, rango, k === w ? 0 : -2);
     }
     for (const [lema, es] of Object.entries(morf.significados || {})) poner(lema, { estado: 'sin_validar', es, tipo: 'palabra', id: 'verbo:' + lema }, 1, 10);
     for (const r of (lexico.reglas || [])) for (const b of r.bien) for (const w of (b.match(GW) || [])) for (const k of claves(w)) poner(k, { estado: 'validado', es: '', tipo: 'regla', id: r.id }, 2);
@@ -65,8 +69,11 @@
         const w = m[0];
         if (/^[\u0AE6-\u0AEF]+$/.test(w)) continue;
         const v = verbo(w);
-        let mejor = null;
-        for (const k of claves(w)) {
+        // Una forma con significado curado manda por sí misma y no por su base: તેમને es «a él o ella (con respeto)», no
+        // «તેમ» (= como) + ને. Su estado sigue siendo el de esa forma (validada si va en una frase validada).
+        const g = idxExacta.get(w);
+        let mejor = g ? Object.assign({}, idx.get(w), { es: g.es, prio: g.prio }) : null;
+        if (!g) for (const k of claves(w)) {
           const a = idx.get(k);
           const s = x => (x.es ? 10 + (x.prio || 0) : 0);
           if (a && (!mejor || a.rango > mejor.rango || (a.rango === mejor.rango && s(a) > s(mejor)))) mejor = a;
@@ -75,7 +82,7 @@
         const estado = mejor && mejor.rango >= 2 ? 'conocida' : (mejor && mejor.es ? 'por_validar' : 'nueva');
         const p = { forma: w, pos: m.index, lema: v ? v.lema : null, base: base(w), estado, es: mejor ? mejor.es : '', fuente: mejor ? mejor.tipo : '', en_frases: !!mejor };
         palabras.push(p);
-        const k = p.lema || p.base;
+        const k = p.lema || (g ? w : p.base);
         const x = vistas.get(k) || { clave: k, formas: new Set(), veces: 0, estado, es: (p.lema && idx.get(p.lema) && idx.get(p.lema).es) || p.es };
         x.formas.add(w); x.veces++; vistas.set(k, x);
       }

@@ -53,6 +53,11 @@ label.chk input{width:20px;height:20px}
 .pill{font-size:13px;border-radius:10px;padding:1px 8px;white-space:nowrap}
 .pill.evitar{background:color-mix(in srgb,var(--mar) 34%,transparent)}.pill.nueva{background:color-mix(in srgb,var(--mar) 16%,transparent)}.pill.por_validar{background:color-mix(in srgb,var(--cur) 30%,transparent)}.pill.conocida{background:color-mix(in srgb,var(--ind) 18%,transparent)}
 details summary{cursor:pointer;color:var(--mar);margin-top:10px}
+select{font:600 15px/1 "Hind Vadodara",sans-serif;min-height:42px;padding:0 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.cur-cab{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}.cur-cab b{font-size:22px}
+.cur label{font-weight:500;font-size:14px;color:var(--soft);margin:10px 0 4px}
+.cur input[lang=gu]{font-size:19px}
+td input.lx-es{min-width:12em;font-size:15px;padding:6px 8px}
 [hidden]{display:none!important}
 @media(max-width:600px){td.g{white-space:normal}}
 </style>
@@ -66,7 +71,7 @@ details summary{cursor:pointer;color:var(--mar);margin-top:10px}
     <div class="fila"><button class="btn pri" type="submit">Entrar</button><button class="btn" type="button" id="b-volver" hidden>Volver al traductor</button><span class="estado" id="e-login"></span></div></form>
   </section>
   <section id="app" hidden>
-    <nav role="tablist"><button data-t="traducir" aria-selected="true">Traducir</button><button data-t="revisar">Revisar</button><button data-t="analizar">Analizar</button><button data-t="lexico">Léxico</button><button data-t="datos">Datos</button></nav>
+    <nav role="tablist"><button data-t="traducir" aria-selected="true">Traducir</button><button data-t="revisar">Revisar</button><button data-t="analizar">Analizar</button><button data-t="lexico">Léxico</button><button data-t="curiosos">Para curiosos</button><button data-t="datos">Datos</button></nav>
     <div data-p="traducir"><p class="es" id="aviso-publico" hidden>Abierto para todos: escribe en español y recibe el gujarati, con el porqué de cada término y una revisión de lo que salió.</p><label for="t-es">Texto en español</label><textarea id="t-es" lang="es" placeholder="Escribe o pega tu comentario en español."></textarea>
       <div class="fila"><button class="btn pri" id="b-traducir">Traducir</button><span class="estado" id="e-traducir"></span></div><p class="es" id="cupo" hidden></p><div id="r-traducir"></div></div>
     <div data-p="revisar" hidden><label for="t-gu">Texto en gujarati</label><textarea id="t-gu" lang="gu"></textarea>
@@ -86,6 +91,10 @@ details summary{cursor:pointer;color:var(--mar);margin-top:10px}
         <div class="fila"><button class="btn pri" type="submit">Guardar</button><span class="estado" id="e-regla"></span></div>
       </form>
       <div id="r-reglas"></div></div>
+    <div data-p="curiosos" hidden><p class="es">Las cuatro listas de la sección «Para curiosos» del curso. Corrige el significado o el ejemplo y pulsa <b>Guardar</b>: el curso lo muestra la próxima vez que alguien abra la sección. <b>Volver al original</b> deshace tu cambio.</p>
+      <div class="fila"><select id="cu-lista" aria-label="Lista"><option value="palabras">Palabras</option><option value="verbos">Verbos compuestos</option><option value="frases">Frases cortas</option><option value="conectores">Conectores</option></select>
+        <input id="cu-q" type="search" placeholder="Buscar en gujarati o en español" aria-label="Buscar" style="flex:1 1 220px;width:auto"><span class="estado" id="e-cur"></span></div>
+      <div id="r-cur"></div></div>
     <div data-p="datos" hidden><div class="caja" id="r-estado">…</div>
       <h2>Subir los datos privados</h2><p class="es">Los tres archivos están en tu PC, en <b>_claude\traductor\datos_railway</b>. Se guardan en el volumen de Railway, nunca en GitHub.</p>
       <label for="d-morf">morfologia.json</label><input id="d-morf" type="file" accept=".json" data-n="morfologia.json">
@@ -115,7 +124,7 @@ function verLogin() { $('#app').hidden = true; $('#login').hidden = false; $('#b
 function salir() { token = ''; rol = ''; try { sessionStorage.removeItem('tr_token'); sessionStorage.removeItem('tr_rol'); } catch (e) {} iniciar(); }
 function entrar() {
   $('#login').hidden = true; $('#app').hidden = false; $('#e-login').textContent = '';
-  $('nav [data-t="datos"]').hidden = !admin(); $('#aviso-publico').hidden = !publico(); $('#f-regla').hidden = !admin();
+  $('nav [data-t="datos"]').hidden = !admin(); $('nav [data-t="curiosos"]').hidden = !admin(); $('#aviso-publico').hidden = !publico(); $('#f-regla').hidden = !admin();
   const c = $('#b-cuenta'); c.hidden = false; c.textContent = publico() ? 'Entrar' : 'Salir'; c.title = publico() ? 'Entrar con tu cuenta (administrador)' : 'Cerrar tu sesión';
   if ($('nav [aria-selected="true"]').hidden) $('nav [data-t="traducir"]').click();
   estado();
@@ -144,6 +153,7 @@ document.querySelectorAll('nav button').forEach(b => b.addEventListener('click',
   document.querySelectorAll('[data-p]').forEach(p => { p.hidden = p.dataset.p !== b.dataset.t; });
   if (b.dataset.t === 'datos') estado();
   if (b.dataset.t === 'lexico') reglas();
+  if (b.dataset.t === 'curiosos') curiosos();
 }));
 function observaciones(rv) {
   if (!rv.observaciones.length) return '<p class="es">Sin observaciones.</p>';
@@ -207,7 +217,7 @@ document.addEventListener('click', async ev => {
   catch (e) { b.disabled = false; b.textContent = 'Reintentar'; }
 });
 function filaLexico(e) {
-  return `<tr><td class="g" lang="gu">${esc(e.gu)}</td><td>${esc(e.es)}</td><td>${esc(e.tipo)}</td><td><span class="pill ${e.estado === 'validado' ? 'conocida' : (e.estado === 'rechazado' ? 'nueva' : 'por_validar')}">${esc(e.estado)}</span></td>
+  return `<tr><td class="g" lang="gu">${esc(e.gu)}</td><td>${admin() ? `<input type="text" class="lx-es" value="${esc(e.es)}" aria-label="Significado de ${esc(e.gu)}"> <button class="btn" data-g="${esc(e.id)}">Guardar</button>` : esc(e.es)}</td><td>${esc(e.tipo)}</td><td><span class="pill ${e.estado === 'validado' ? 'conocida' : (e.estado === 'rechazado' ? 'nueva' : 'por_validar')}">${esc(e.estado)}</span></td>
     <td>${admin() ? `<button class="btn" data-e="${esc(e.id)}" data-v="validado">Validar</button> <button class="btn" data-e="${esc(e.id)}" data-v="rechazado">Rechazar</button>` : ''}</td></tr>`;
 }
 async function buscar(params, boton) {
@@ -248,6 +258,59 @@ document.addEventListener('click', async ev => {
   b.disabled = true;
   try { await api('/api/reglas/quitar', { id: b.dataset.quitar }); await reglas(); }
   catch (e) { $('#e-regla').textContent = e.message; b.disabled = false; }
+});
+// Corregir el significado de una entrada (4-dic-2026): Rubén lo cambia aquí mismo y queda validada.
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-g]'); if (!b) return;
+  const inp = b.closest('td').querySelector('.lx-es'), es = inp.value.trim();
+  if (!es) { $('#e-lexico').textContent = 'Escribe el significado.'; return; }
+  b.disabled = true; b.textContent = 'Guardando…';
+  try { const r = await api('/api/lexico', { id: b.dataset.g, es, estado: 'validado' }); inp.value = r.entrada.es; const p = b.closest('tr').querySelector('.pill'); p.textContent = r.entrada.estado; p.className = 'pill conocida'; b.textContent = 'Guardado'; }
+  catch (e) { $('#e-lexico').textContent = e.message; b.textContent = 'Guardar'; } finally { b.disabled = false; setTimeout(() => { if (b.textContent === 'Guardado') b.textContent = 'Guardar'; }, 2500); }
+});
+// «Para curiosos» (4-dic-2026): Rubén corrige el significado y el ejemplo de las listas del curso. El cambio se guarda en el
+// servidor (/api/curiosos) y el curso lo junta con data/curiosos.json al abrir la sección.
+const CUR_URL = 'https://piensaengujarati.com/data/curiosos.json';
+let CURB = null, CURC = {};
+async function curiosos() {
+  $('#e-cur').textContent = 'Cargando…';
+  try {
+    if (!CURB) { const r = await fetch(CUR_URL + '?t=' + Date.now()); if (!r.ok) throw new Error('No pude leer las listas del curso.'); CURB = await r.json(); }
+    CURC = (await api('/api/curiosos')).cambios || {};
+    $('#e-cur').textContent = ''; pintarCur();
+  } catch (e) { $('#e-cur').textContent = e.message; }
+}
+function cajaCur(l, w) {
+  const c = CURC[l + '|' + w.gu] || null, v = k => (c && c[k]) || w[k] || '';
+  const ek = c && c.ej ? (c.ek || '') : (w.ek || '');
+  return `<div class="caja cur" data-gu="${esc(w.gu)}"><div class="cur-cab"><b lang="gu">${esc(w.gu)}</b>${c ? `<span class="pill conocida">Cambiado el ${esc(c.fecha)}</span>` : ''}</div>
+    <label>Significado<input type="text" data-k="es" value="${esc(v('es'))}"></label>
+    <label>Ejemplo<input type="text" data-k="ej" lang="gu" value="${esc(v('ej'))}"></label>
+    <label>Traducción del ejemplo<input type="text" data-k="et" value="${esc(v('et'))}"></label>
+    <label>Lo que se resalta en el ejemplo (tiene que estar escrito igual en el ejemplo)<input type="text" data-k="ek" lang="gu" value="${esc(ek)}"></label>
+    <div class="fila"><button class="btn pri" type="button" data-cur="guardar">Guardar</button>${c ? '<button class="btn" type="button" data-cur="quitar">Volver al original</button>' : ''}<span class="estado"></span></div></div>`;
+}
+function pintarCur() {
+  if (!CURB) return;
+  const l = $('#cu-lista').value, q = $('#cu-q').value.trim(), ql = q.toLowerCase();
+  const ws = (CURB[l] || []).filter(w => !q || w.gu.includes(q) || String(w.es).toLowerCase().includes(ql) || String(w.ej || '').includes(q));
+  $('#r-cur').innerHTML = ws.length ? ws.map(w => cajaCur(l, w)).join('') : '<p class="es">No encontré nada con eso.</p>';
+}
+$('#cu-lista').addEventListener('change', pintarCur);
+let tCur = null;
+$('#cu-q').addEventListener('input', () => { clearTimeout(tCur); tCur = setTimeout(pintarCur, 250); });
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-cur]'); if (!b) return;
+  const caja = b.closest('.cur'), nota = caja.querySelector('.estado'), l = $('#cu-lista').value, gu = caja.dataset.gu;
+  const val = k => caja.querySelector(`[data-k="${k}"]`).value.trim();
+  b.disabled = true; nota.textContent = 'Guardando…';
+  try {
+    const r = await api('/api/curiosos', b.dataset.cur === 'quitar' ? { lista: l, gu, quitar: true } : { lista: l, gu, es: val('es'), ej: val('ej'), et: val('et'), ek: val('ek') });
+    if (r.cambio) CURC[l + '|' + gu] = r.cambio; else delete CURC[l + '|' + gu];
+    const w = (CURB[l] || []).find(x => x.gu === gu), t = document.createElement('div');
+    t.innerHTML = cajaCur(l, w); const nueva = t.firstElementChild; caja.replaceWith(nueva);
+    nueva.querySelector('.estado').textContent = r.cambio ? 'Guardado. El curso ya lo muestra.' : 'Volvió al original.';
+  } catch (e) { nota.textContent = e.message; b.disabled = false; }
 });
 async function estado() {
   try { const r = await api('/api/traductor/estado'); cupo(r.restantes); $('#r-estado').textContent = r.listo ? `Datos cargados: ${r.entradas} entradas del léxico y ${r.pares} pares en la memoria.` : 'Todavía sin datos: ' + (r.error || ''); }

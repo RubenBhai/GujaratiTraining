@@ -9,6 +9,8 @@ function indiceEs(lexico) {
     // las posposiciones y la gramatica basica no se fuerzan: Gemini ya las sabe, y «como», «de», «para» darian ruido
     if (e.estado === 'rechazado' || e.tipo === 'frase' || e.tipo === 'posposicion' || e.tipo === 'gramatica' || !e.es || !e.gu) continue;
     if (e.tipo === 'palabra' && e.estado !== 'validado' && e.conf !== 'alta') continue;
+    // forzar: false (4-dic-2026): palabras del estudio de los libros y del habla; el analizador las muestra, el traductor no las impone
+    if (e.forzar === false) continue;
     for (const v of String(e.es).split(/[,;/]| o /)) { const k = norm(v); if (k.length >= 3) { if (!m.has(k)) m.set(k, []); m.get(k).push(e); } }
   }
   return m;

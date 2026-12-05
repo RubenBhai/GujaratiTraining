@@ -180,6 +180,8 @@ module.exports = function (app, { generarConModelos }) {
     if (!q && !estado) return res.status(400).json({ error: 'Falta lo que buscas.' });
     const admin = esAdmin(req);
     const r = D.lexico.entradas.filter(e => (admin || palabrasGu(e.gu) <= 4) && (!estado || e.estado === estado) && (!q || String(e.gu).includes(q) || String(e.es).toLowerCase().includes(q)));
+    // 4-dic-2026: primero la palabra exacta, luego las validadas y las más cortas (antes la palabra buscada podía quedar fuera de las 100)
+    if (q) { const pe = e => (e.gu === q || String(e.es).toLowerCase() === q ? 0 : 2) + (e.estado === 'validado' ? 0 : 1); r.sort((a, b) => pe(a) - pe(b) || String(a.gu).length - String(b.gu).length); }
     res.json({ total: r.length, entradas: admin ? r.slice(0, 100) : r.slice(0, 100).map(entradaCorta) });
   });
   app.post('/api/lexico', acceso(true), listo, (req, res) => {
@@ -260,6 +262,30 @@ module.exports = function (app, { generarConModelos }) {
     if (Object.keys(m).length > 20000) return res.status(400).json({ error: 'Tu lista ya está llena.' });
     try { guardarMias(req.usuario.u, m); } catch (e) { return res.status(500).json({ error: 'No se pudo guardar tu lista.' }); }
     res.json({ ok: true, total: Object.keys(m).length });
+  });
+  // ---------- «Para curiosos» (4-dic-2026): Rubén corrige él mismo las listas del curso ----------
+  // El curso (piensaengujarati.com/curiosos.html) trae sus cuatro listas en data/curiosos.json. Aquí se guardan solo los
+  // cambios que Rubén hace en la pestaña «Para curiosos» de esta página (significado y ejemplo), en DATA_DIR/curiosos_cambios.json.
+  // Lectura libre (el curso los junta al abrir la sección); escritura solo del administrador. No lleva oraciones del corpus.
+  const ARCH_CUR = path.join(DIR, 'curiosos_cambios.json'), LISTAS_CUR = new Set(['palabras', 'verbos', 'frases', 'conectores']);
+  let CUR = {};
+  try { CUR = JSON.parse(fs.readFileSync(ARCH_CUR, 'utf8')) || {}; } catch (e) { CUR = {}; }
+  app.get('/api/curiosos', (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ cambios: CUR }); });
+  app.post('/api/curiosos', acceso(true), (req, res) => {
+    const b = req.body || {}, lista = String(b.lista || ''), gu = String(b.gu || '').trim();
+    if (!LISTAS_CUR.has(lista) || !gu || gu.length > 80) return res.status(400).json({ error: 'Falta la lista o la palabra.' });
+    const clave = lista + '|' + gu, limpiar = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
+    const antes = CUR[clave];
+    if (b.quitar) delete CUR[clave];
+    else {
+      const c = { es: limpiar(b.es, 200), ej: limpiar(b.ej, 300), et: limpiar(b.et, 300), ek: limpiar(b.ek, 80), fecha: new Date().toISOString().slice(0, 10) };
+      if (!c.es && !c.ej && !c.et) return res.status(400).json({ error: 'No hay nada que guardar.' });
+      if (c.ek && !c.ej.includes(c.ek)) return res.status(400).json({ error: 'Lo resaltado tiene que estar dentro del ejemplo.' });
+      CUR[clave] = c;
+    }
+    try { fs.mkdirSync(DIR, { recursive: true }); const tmp = ARCH_CUR + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(CUR)); fs.renameSync(tmp, ARCH_CUR); }
+    catch (e) { if (antes) CUR[clave] = antes; else delete CUR[clave]; return res.status(500).json({ error: 'No se pudo guardar.' }); }
+    res.json({ ok: true, cambio: CUR[clave] || null });
   });
   app.get('/api/lexico/descargar', acceso(true), listo, (req, res) => res.json(D.lexico));
   app.post('/api/datos/:nombre', acceso(true), express.raw({ type: '*/*', limit: '40mb' }), (req, res) => {

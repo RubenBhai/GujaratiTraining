@@ -42,6 +42,8 @@ h2{font:700 22px/1.2 "Baloo Bhai 2",sans-serif;margin:22px 0 6px}
 .chip{border:1px solid var(--line);border-radius:14px;padding:2px 10px;font-size:15px}
 .chip.validado,.chip.obligatorio{border-color:var(--ind)}.chip.preferido{border-color:var(--cur)}.chip.sugerido{border-style:dashed}.chip.estudio{border-color:var(--mar);border-width:1.5px}
 .est-op{margin-top:12px;padding:12px 14px}.est-op .es{margin:4px 0 0}.est-op .fila{margin-top:8px}.est-op .fila label{margin:0}
+#mej-campo label{font-weight:500;font-size:15px;margin:10px 0 6px}#t-borrador{min-height:110px}
+.gu mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 3px}.antes{text-decoration:line-through;opacity:.75}
 .lx-ok{color:var(--ind);font-weight:700}.lx-no{color:var(--mar);font-weight:700}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -78,6 +80,8 @@ td input.lx-es{min-width:12em;font-size:15px;padding:6px 8px}
       <div class="caja est-op" id="est-caja" hidden><label class="chk"><input type="checkbox" id="est-usar"> Usar palabras del estudio de esta semana</label>
         <p class="es" id="est-semana"></p>
         <div class="fila" id="est-fila" hidden><label for="est-parrafo">Mi comentario es del párrafo</label><select id="est-parrafo"></select></div></div>
+      <div class="caja est-op"><label class="chk"><input type="checkbox" id="mej-usar"> Ya tengo una traducción y quiero mejorarla</label>
+        <div id="mej-campo" hidden><label for="t-borrador">El gujarati que te dio Gemini u otro traductor</label><textarea id="t-borrador" lang="gu" placeholder="Pega aquí la traducción en gujarati."></textarea></div></div>
       <div class="fila"><button class="btn pri" id="b-traducir">Traducir</button><span class="estado" id="e-traducir"></span></div><p class="es" id="cupo" hidden></p><div id="r-traducir"></div></div>
     <div data-p="revisar" hidden><label for="t-gu">Texto en gujarati</label><textarea id="t-gu" lang="gu"></textarea>
       <div class="fila"><button class="btn pri" id="b-revisar">Revisar</button><span class="estado" id="e-revisar"></span></div><div id="r-revisar"></div></div>
@@ -178,20 +182,40 @@ function observaciones(rv) {
 function compararLexico(l) {
   const gu = x => `<b lang="gu">${esc(x)}</b>`, esp = f => f.esperado.map(gu).join(' o ');
   const bien = l.filter(f => f.estado === 'bien'), corr = l.filter(f => f.estado === 'corregido'), dist = l.filter(f => f.estado === 'distinto');
-  return (bien.length ? `<div class="chips">${bien.map(f => `<span class="chip ${esc(f.clase)}"><span class="lx-ok">✓</span> ${esc(f.es)} → <span lang="gu">${esc(f.esperado[0])}</span></span>`).join('')}</div>` : '')
+  const mejoradas = l.filter(f => f.antes === 'distinto' && f.estado !== 'distinto');
+  return (mejoradas.length ? `<p class="es">Tu traducción no las tenía y ahora sí: ${mejoradas.map(f => `${esc(f.es)} → ${gu(f.esperado[0])}`).join(' · ')}.</p>` : '') + (bien.length ? `<div class="chips">${bien.map(f => `<span class="chip ${esc(f.clase)}"><span class="lx-ok">✓</span> ${esc(f.es)} → <span lang="gu">${esc(f.esperado[0])}</span></span>`).join('')}</div>` : '')
     + corr.map(f => `<div class="obs sugerencia"><span class="lx-ok">Corregido:</span> <span class="es">${esc(f.es)}</span> → ${esp(f)}${f.usado ? ` <span class="es">(Gemini había puesto ${gu(f.usado)})</span>` : ''}</div>`).join('')
     + dist.map(f => `<div class="obs preferido"><span class="lx-no">Distinto:</span> <span class="es">${esc(f.es)}</span>: el léxico dice ${esp(f)}${f.usado ? `; quedó ${gu(f.usado)}` : '; no aparece en la traducción'}${f.por_que ? `<div class="es">${esc(f.por_que)}</div>` : ''}</div>`).join('');
 }
+// Mejorar una traducción que el hermano ya tiene (6-dic-2026, idea de Rubén: muchos traducen su comentario con Gemini en el celular).
+// Se pega el gujarati y el traductor lo mejora con nuestro léxico y, si se marca, con el párrafo del estudio. Lo que cambió se resalta
+// comparando palabra por palabra lo que entró con lo que salió (eso no depende de Gemini), y debajo va el porqué de cada cambio.
+$('#mej-usar').addEventListener('change', ev => { $('#mej-campo').hidden = !ev.target.checked; $('#b-traducir').textContent = ev.target.checked ? 'Mejorar' : 'Traducir'; if (ev.target.checked) $('#t-borrador').focus(); });
+function resaltar(antes, despues) {
+  const pelar = w => w.replace(/[.,;:!?"“”‘’'()—-]/g, ''), a = antes.split(/\s+/).filter(Boolean).map(pelar), partes = despues.split(/(\s+)/), b = [];
+  partes.forEach((t, i) => { if (t && !/^\s+$/.test(t)) b.push({ i, w: pelar(t) }); });
+  if (!a.length || !b.length || a.length * b.length > 400000) return esc(despues);
+  const n = a.length, m = b.length, L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j].w ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const nuevas = new Set(); let i = 0, j = 0;
+  while (j < m) { if (i < n && a[i] === b[j].w) { i++; j++; } else if (i < n && L[i + 1][j] >= L[i][j + 1]) i++; else { nuevas.add(b[j].i); j++; } }
+  return partes.map((t, k) => nuevas.has(k) ? '<mark>' + esc(t) + '</mark>' : esc(t)).join('');
+}
 $('#b-traducir').addEventListener('click', ev => ocupado(ev.target, $('#e-traducir'), async () => {
-  $('#e-traducir').textContent = 'Traduciendo… suele tardar unos 10 segundos.';
+  const mejorar = $('#mej-usar').checked, borrador = $('#t-borrador').value.trim();
+  if (mejorar && !borrador) { $('#t-borrador').focus(); throw new Error('Pega el gujarati de la traducción que quieres mejorar.'); }
+  $('#e-traducir').textContent = mejorar ? 'Mejorando… suele tardar unos 15 segundos.' : 'Traduciendo… suele tardar unos 10 segundos.';
   const conEstudio = !$('#est-caja').hidden && $('#est-usar').checked, parrafo = Number($('#est-parrafo').value) || undefined;
-  const r = await api('/api/traducir', Object.assign({ texto: $('#t-es').value }, conEstudio ? { estudio: true, parrafo } : {}));
+  const r = await api('/api/traducir', Object.assign({ texto: $('#t-es').value }, conEstudio ? { estudio: true, parrafo } : {}, mejorar ? { borrador } : {}));
+  const m = r.mejora, cambios = m ? (m.cambios || []) : [];
+  const queCambio = !m ? '' : (m.sin_cambios ? '<p class="es"><b>Tu traducción ya estaba bien:</b> no hizo falta cambiar nada.</p>'
+    : '<h2>Qué cambió</h2>' + (cambios.length ? cambios.map(c => `<div class="obs sugerencia">${c.antes ? `<span class="antes" lang="gu">${esc(c.antes)}</span> → ` : ''}<b lang="gu">${esc(c.despues)}</b><div>${esc(c.por_que)}</div></div>`).join('') : '<p class="es">Lo resaltado arriba es lo que cambió.</p>'));
   if (r.restantes !== undefined) cupo(r.restantes);
   const e = r.estudio, deEstudio = !e ? '' : `<p class="es">Con el estudio de esta semana${e.parrafo ? `, párrafo ${esc(e.parrafo)}${e.elegido ? '' : ' (el más parecido a tu comentario)'}` : ': no encontré a qué párrafo corresponde; elige el número y traduce de nuevo'}.</p>`;
   const ejemplos = r.ejemplos || [];
-  $('#r-traducir').innerHTML = `<div class="caja"><div class="gu" lang="gu" id="salida" style="white-space:pre-wrap">${esc(r.traduccion)}</div><div class="fila"><button class="btn" id="b-copiar">Copiar</button><span class="estado" id="e-copiar"></span></div></div>${deEstudio}
+  $('#r-traducir').innerHTML = `<div class="caja"><div class="gu" lang="gu" id="salida" style="white-space:pre-wrap">${m && !m.sin_cambios ? resaltar(borrador, r.traduccion) : esc(r.traduccion)}</div><div class="fila"><button class="btn" id="b-copiar">Copiar</button><span class="estado" id="e-copiar"></span>${m && !m.sin_cambios ? '<span class="estado">Lo resaltado es lo que cambió.</span>' : ''}</div></div>${deEstudio}${queCambio}
     ${(r.lexico || []).length ? '<h2>Nuestro léxico</h2>' + compararLexico(r.lexico) : ''}
-    ${r.notas.length ? '<h2>Por qué</h2>' + r.notas.map(n => `<div class="obs sugerencia"><span class="es">${esc(n.es)}</span> → <b lang="gu">${esc(n.gu)}</b><div>${esc(n.por_que)}</div></div>`).join('') : ''}
+    ${(r.notas || []).length ? '<h2>Por qué</h2>' + r.notas.map(n => `<div class="obs sugerencia"><span class="es">${esc(n.es)}</span> → <b lang="gu">${esc(n.gu)}</b><div>${esc(n.por_que)}</div></div>`).join('') : ''}
     <h2>Revisión</h2>${observaciones(r.revision)}${r.revision.nuevas.length ? `<p class="es">Palabras que no están en el léxico: <span lang="gu">${r.revision.nuevas.map(esc).join(', ')}</span></p>` : ''}
     ${r.terminos.length ? `<h2>${r.modo === 'nuevo' ? 'Vocabulario que recibió Gemini' : 'Términos del léxico'}</h2>${r.modo === 'nuevo' ? `<p class="es">${r.terminos.some(t => t.clase === 'estudio') ? 'Borde rojo: del estudio de esta semana. ' : ''}Borde azul: obligatorio. Amarillo: de la congregación, confirmado en las publicaciones. Punteado: sugerido.</p>` : ''}<div class="chips">${r.terminos.map(t => `<span class="chip ${esc(t.clase || t.estado)}" title="${esc(t.clase || t.estado)}">${esc(t.es)} → <span lang="gu">${esc(t.gu)}</span></span>`).join('')}</div>` : ''}
     ${ejemplos.length ? `<details><summary>Ejemplos reales que se usaron (${ejemplos.length})</summary>${ejemplos.map(e => `<div class="caja"><div class="gu" lang="gu">${esc(e.gu)}</div><div class="es">${esc(e.es)}</div></div>`).join('')}</details>` : ''}`;

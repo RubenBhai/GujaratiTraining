@@ -215,11 +215,16 @@ module.exports = function (app, { generarConModelos }) {
   app.post('/api/traducir', acceso(), listo, async (req, res) => {
     const texto = String((req.body || {}).texto || '');
     const pedido = String((req.body || {}).modelo || ''), modelo = MODELOS_PRUEBA.has(pedido) ? pedido : undefined, t0 = Date.now();
-    const pm = String((req.body || {}).modo || ''), modo = (pm === 'nuevo' || pm === 'anterior') ? pm : MODO_TRADUCTOR;
+    // «borrador» (6-dic-2026, idea de Rubén): el gujarati que el hermano ya tiene (de Gemini en su celular u otro traductor). Con él, en vez
+    // de traducir desde cero se mejora esa traducción y se explica cada cambio. Solo existe en el modo nuevo.
+    const borrador = String((req.body || {}).borrador || '').trim();
+    const pm = String((req.body || {}).modo || ''), modo = borrador ? 'nuevo' : ((pm === 'nuevo' || pm === 'anterior') ? pm : MODO_TRADUCTOR);
     const pc = String((req.body || {}).correccion || ''), modelosCorreccion = MODELOS_PRUEBA.has(pc) ? [pc] : MODELOS_CORRECCION;
     if (!texto.trim()) return res.status(400).json({ error: 'Falta el texto.' });
     const admin = esAdmin(req), u = req.usuario.u, lim = limiteDe(req);
     if (!admin && texto.length > 3000) return res.status(400).json({ error: 'El texto es muy largo: hasta 3000 caracteres por traducción.' });
+    if ((req.body || {}).borrador !== undefined && palabrasGu(borrador) < 2) return res.status(400).json({ error: 'Pega el gujarati de la traducción que quieres mejorar.' });
+    if (borrador.length > 3000) return res.status(400).json({ error: 'La traducción es muy larga: hasta 3000 caracteres.' });
     if (lim !== null && usados(u) >= lim) return res.status(429).json({ error: `Llegaste al límite de ${lim} traducciones de hoy. Mañana puedes seguir.`, restantes: 0 });
     if (lim !== null) sumar(u, 1);
     try {
@@ -227,14 +232,14 @@ module.exports = function (app, { generarConModelos }) {
       // Solo el administrador puede pedir el estudio de otra semana («estudio_f»), para probar el que viene.
       const cuerpo = req.body || {}, eSem = (cuerpo.estudio && modo === 'nuevo') ? ((admin && cuerpo.estudio_f && EST.find(x => x.f === String(cuerpo.estudio_f))) || estudioDeHoy()) : null;
       const estudio = eSem ? Estudio.contexto(eSem, D, EST_C, texto, cuerpo.parrafo) : null;
-      const r = await Traductor.traducir({ texto, D, generarConModelos, modelo, modelos: modo === 'nuevo' ? MODELOS_NUEVO : MODELOS_TRADUCTOR, modo, modelosCorreccion, estudio });
+      const r = await Traductor.traducir({ texto, D, generarConModelos, modelo, modelos: modo === 'nuevo' ? MODELOS_NUEVO : MODELOS_TRADUCTOR, modo, modelosCorreccion, estudio, borrador });
       const ms = Date.now() - t0;
       if (admin) return res.json(Object.assign(r, { ms }));
       res.json({
         traduccion: r.traduccion, notas: r.notas,
         terminos: r.terminos.filter(t => palabrasGu(t.gu) <= 4).map(t => ({ es: t.es, gu: t.gu, estado: t.estado, tipo: t.tipo, clase: t.clase })),
         // modo nuevo: la traducción por oraciones (el texto del propio usuario) y la comparación con el léxico (palabras sueltas)
-        oraciones: r.oraciones, lexico: r.lexico, modo: r.modo, modelo_correccion: r.modelo_correccion, estudio: r.estudio || null,
+        oraciones: r.oraciones, lexico: r.lexico, modo: r.modo, modelo_correccion: r.modelo_correccion, estudio: r.estudio || null, mejora: r.mejora || null,
         revision: sinEjemplos(r.revision), restantes: restantes(req), modelo: r.modelo, ms
       });
     } catch (e) {

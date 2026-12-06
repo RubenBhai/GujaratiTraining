@@ -326,13 +326,13 @@ const FORMATO = [
 ];
 // Lo que Gemini necesita saber del estudio: que el texto es el comentario de un hermano, el párrafo y su pregunta en los dos idiomas
 // (solo como contexto: la página nunca los muestra) y las palabras del estudio que aparecen en el comentario.
-function textoEstudio(est, terms) {
+function textoEstudio(est, terms, mejora) {
   if (!est) return [];
-  const p = est.parrafo, voc = terms.filter(t => t.clase === 'estudio' || t.estudio);
+  const p = est.parrafo, voc = terms.filter(t => t.clase === 'estudio' || t.estudio), donde = p ? `el párrafo ${p.n}` : 'este estudio';
   return [
     `\nESTUDIO DE «LA ATALAYA» DE ESTA SEMANA (${est.semana || est.f}).`,
-    p ? `El texto a traducir es el comentario que un hermano preparó en español para el párrafo ${p.n}. Tradúcelo tal como él lo pensó: no le agregues ideas, no le quites y no lo mejores.`
-      : 'El texto a traducir es el comentario que un hermano preparó en español para este estudio. Tradúcelo tal como él lo pensó: no le agregues ideas, no le quites y no lo mejores.',
+    mejora ? `El texto en español es el comentario que un hermano preparó para ${donde}. El gujarati tiene que decir lo que él pensó: sin ideas de más ni de menos.`
+      : `El texto a traducir es el comentario que un hermano preparó en español para ${donde}. Tradúcelo tal como él lo pensó: no le agregues ideas, no le quites y no lo mejores.`,
     p ? '- Para las mismas ideas usa las mismas palabras gujaratis del párrafo.' : '',
     '- Oraciones cortas y sencillas, como se habla en la reunión.',
     '- Si el comentario cita un texto bíblico, traduce lo que el hermano escribió; no completes el versículo de memoria.',
@@ -343,18 +343,44 @@ function textoEstudio(est, terms) {
     p ? `PÁRRAFO ${p.n} (gujarati): ${p.gu}` : ''
   ];
 }
-function armarPromptNuevo(texto, lexico, terms, ejemplos, est) {
+// ---------- Mejorar una traducción que el hermano ya tiene (6-dic-2026) ----------
+// Idea de Rubén: «Muchos usan Gemini desde su celular Android para traducir sus comentarios. Qué tal y creamos una opción para que
+// peguen su comentario en español, el gujarati que le dio Gemini, indican para qué párrafo es el comentario y le mejoramos la
+// traducción». Es el mismo camino del traductor (vocabulario según el corpus, estudio de la semana, comparación con el léxico), pero
+// Gemini parte de la traducción del hermano: conserva lo que está bien y devuelve cada cambio con su porqué.
+const FORMATO_MEJORA = [
+  'Devuelve SOLO un objeto JSON con esta forma:',
+  '{"oraciones": [{"p": 1, "es": "la parte del español que traduce esta oración", "gu": "la oración en gujarati, ya mejorada", "terminos": [{"es": "palabra o expresión del español", "gu": "la palabra gujarati que quedó, tal como está escrita"}]}], "cambios": [{"antes": "el trozo de la traducción del hermano que cambiaste, tal como él lo tenía", "despues": "cómo quedó ese trozo", "por_que": "explicación breve en español"}]}',
+  '- "oraciones": la traducción mejorada completa, una entrada por oración, en orden. "p" es el número de párrafo del texto original (1, 2, 3…).',
+  '- "terminos": los sustantivos, verbos, adjetivos y expresiones importantes de esa oración (no artículos ni preposiciones sueltas).',
+  '- "cambios": una entrada por cada cambio, del más importante al menos importante. Si la traducción ya estaba bien, deja la lista vacía y devuelve las oraciones tal como estaban.'
+];
+function textoMejora(texto, mejora, conParrafo) {
+  const obs = (mejora.observaciones || []).slice(0, 12);
+  return [
+    '', 'COMENTARIO EN ESPAÑOL (lo que el hermano quiere decir):', texto,
+    '', 'TRADUCCIÓN QUE EL HERMANO YA TIENE (hecha con otra herramienta, que no conoce nuestro vocabulario' + (conParrafo ? ' ni el párrafo' : '') + '):', mejora.borrador,
+    '', 'TAREA: mejora esa traducción; no la hagas de nuevo.',
+    '- Conserva todo lo que ya esté bien, con sus mismas palabras. No cambies nada por gusto ni por estilo.',
+    '- Cambia lo que no diga lo mismo que el español, lo que esté mal escrito o no suene natural, y las palabras que no sean las de nuestro vocabulario' + (conParrafo ? ' o las del párrafo' : '') + '.',
+    '- Si trae letras latinas, pronunciación o explicaciones que no son parte del comentario, quítalas.',
+    obs.length ? '- El revisor automático ya encontró esto en esa traducción; corrígelo:\n' + obs.map(o => `  · ${o.encontrado}${o.sugerencia ? ' → ' + o.sugerencia : ''}: ${o.explicacion}`).join('\n') : '',
+    ''
+  ];
+}
+const limpiarCambios = l => (Array.isArray(l) ? l : []).filter(c => c && (c.antes || c.despues)).map(c => ({ antes: String(c.antes || '').trim().slice(0, 300), despues: String(c.despues || '').trim().slice(0, 300), por_que: String(c.por_que || '').trim().slice(0, 400) }))
+  .filter(c => c.antes !== c.despues).slice(0, 20);
+function armarPromptNuevo(texto, lexico, terms, ejemplos, est, mejora) {
   const de = c => terms.filter(t => t.clase === c);
   const obl = de('obligatorio'), pre = de('preferido'), sug = de('sugerido');
   return cabecera(lexico).concat([
     obl.length ? '- Usa exactamente estos términos validados: ' + lista(obl) : ''
-  ], textoEstudio(est, terms), [
+  ], textoEstudio(est, terms, !!mejora), [
     pre.length ? '\nVOCABULARIO DE LA CONGREGACIÓN (validado y confirmado en las publicaciones). Para estas palabras usa este vocabulario, con la terminación que pida la gramática. Cámbialo solo si en esa oración la palabra española tiene claramente otro sentido:\n' + lista(pre) : ''
   ], ESTILO, [
     sug.length ? '\nTÉRMINOS SUGERIDOS (así suelen decirlo las publicaciones o nuestro léxico; úsalos si encajan con el sentido): ' + lista(sug) : '',
-    textoEjemplos(ejemplos),
-    '', 'TEXTO A TRADUCIR:', texto, ''
-  ], FORMATO).filter(x => x !== '').join('\n');
+    textoEjemplos(ejemplos)
+  ], mejora ? textoMejora(texto, mejora, !!(est && est.parrafo)) : ['', 'TEXTO A TRADUCIR:', texto, ''], mejora ? FORMATO_MEJORA : FORMATO).filter(x => x !== '').join('\n');
 }
 function leerJson(texto) {
   let t = String(texto || '').replace(/```json/gi, '').replace(/```/g, '').trim();
@@ -406,11 +432,14 @@ function preparar(D) {
   if (!D.idx2.est) { D.idx2.est = estadisticas(D.idx2, D.corpus, D.an); D.idx2.cor = indiceCorpus(D.corpus, D.an); }
   return D.idx2;
 }
-async function traducirNuevo({ texto, D, generarConModelos, modelo, modelos, modelosCorreccion, estudio }) {
+async function traducirNuevo({ texto, D, generarConModelos, modelo, modelos, modelosCorreccion, estudio, borrador }) {
   const I = preparar(D), terms = conEstudio(texto, elegir(texto, I, D.an), estudio && estudio.terminos, D.an);
   const ejemplos = D.mem.buscar(texto, { lado: 'es', k: 6, soloCorpus: true });
   const pedir = (prompt, lista) => generarConModelos({ contents: [{ role: 'user', parts: [{ text: prompt }] }], config: { responseMimeType: 'application/json' } }, lista);
-  const r = await pedir(armarPromptNuevo(texto, D.lexico, terms, ejemplos, estudio), modelo ? [modelo] : modelos);
+  // Si el hermano ya trae una traducción: qué palabras del léxico usa y cuáles no (para decirle después qué mejoró), y lo que le ve el revisor.
+  const antes = borrador ? new Map(comparar(terms, [{ p: 1, es: '', gu: borrador, terminos: [], i: 0 }], I, D.an).map(f => [f.k, f.estado])) : null;
+  const mejora = borrador ? { borrador, observaciones: D.rev.revisar(borrador).observaciones.filter(o => o.gravedad !== 'nota' && o.tipo !== 'larga') } : null;
+  const r = await pedir(armarPromptNuevo(texto, D.lexico, terms, ejemplos, estudio, mejora), modelo ? [modelo] : modelos);
   const j = leerJson(r.text);
   let oraciones = limpiarOraciones(j.oraciones);
   if (!oraciones.length && j.traduccion) oraciones = [{ p: 1, es: texto, gu: String(j.traduccion), terminos: [], i: 0 }];
@@ -437,14 +466,17 @@ async function traducirNuevo({ texto, D, generarConModelos, modelo, modelos, mod
   }
   const traduccion = unir(oraciones);
   return { traduccion, notas: Array.isArray(j.notas) ? j.notas : [], terminos: terms.map(t => ({ es: t.es, gu: t.gu, tipo: t.tipo, estado: t.estado, clase: t.clase, n: t.n, ok: t.ok })),
-    oraciones: oraciones.map(o => ({ p: o.p, es: o.es, gu: o.gu })), lexico: lexico.map(f => ({ es: f.es, esperado: f.esperado, clase: f.clase, estado: f.estado, usado: f.usado, por_que: f.por_que || '' })),
+    oraciones: oraciones.map(o => ({ p: o.p, es: o.es, gu: o.gu })),
+    lexico: lexico.map(f => Object.assign({ es: f.es, esperado: f.esperado, clase: f.clase, estado: f.estado, usado: f.usado, por_que: f.por_que || '' }, antes ? { antes: antes.get(f.k) || '' } : {})),
+    // mejora: los cambios que explica Gemini y si al final quedó igual que como la trajo el hermano
+    mejora: borrador ? { cambios: limpiarCambios(j.cambios), sin_cambios: traduccion.replace(/\s+/g, ' ').trim() === borrador.replace(/\s+/g, ' ').trim() } : null,
     ejemplos, revision: D.rev.revisar(traduccion), modelo: r.modeloUsado || '', modelo_correccion: modeloCorreccion, modo: 'nuevo',
     // del estudio solo sale qué semana y qué párrafo se usó: el texto del párrafo se queda en el servidor
     estudio: estudio ? { f: estudio.f, semana: estudio.semana, parrafo: estudio.parrafo ? estudio.parrafo.n : null, elegido: !!estudio.elegido } : null };
 }
-async function traducir({ texto, D, generarConModelos, modelo, modelos, modo, modelosCorreccion, estudio }) {
-  texto = String(texto || '').trim().slice(0, 4000);
-  if (modo === 'nuevo') return traducirNuevo({ texto, D, generarConModelos, modelo, modelos, modelosCorreccion, estudio });
+async function traducir({ texto, D, generarConModelos, modelo, modelos, modo, modelosCorreccion, estudio, borrador }) {
+  texto = String(texto || '').trim().slice(0, 4000); borrador = String(borrador || '').trim().slice(0, 4000);
+  if (modo === 'nuevo') return traducirNuevo({ texto, D, generarConModelos, modelo, modelos, modelosCorreccion, estudio, borrador });
   if (!D.idxEs) D.idxEs = indiceEs(D.lexico);
   const terms = terminos(texto, D.idxEs);
   const ejemplos = D.mem.buscar(texto, { lado: 'es', k: 6, soloCorpus: true });

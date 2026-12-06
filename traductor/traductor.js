@@ -218,9 +218,11 @@ function equivalente(w, C, I, an) {
 // Clase de cada término para una traducción:
 //  obligatorio: validado para traducir (los de siempre: «usa exactamente»).
 //  preferido:   validado del estudio (forzar: false) y confirmado por el corpus para esa palabra española.
-//  sugerido:    del corpus sin validar, o validado del estudio con poca evidencia.
-//  (descartado: validado del estudio, pero el corpus usa otra palabra casi siempre: Dios → દેવ; o palabra del habla que el corpus no confirma.)
-const MIN_PARES = 3, PREFERIDO = 0.34, DESCARTE = 0.10, DESCARTE_PARES = 5, FUERTE = 0.5, FUERTE_PARES = 5;
+//  sugerido:    del corpus sin validar, o validado del estudio que el corpus usa a veces para esa palabra española.
+//  (descartado: validado del estudio que el corpus no confirma: usa otra palabra casi siempre (Dios → દેવ), es del habla, o esa palabra
+//   española no sale en el corpus. En la prueba en línea del 6-dic, «sábado → સાબ્બાથ» (validado para leer, sin evidencia para traducir)
+//   hizo que los dos modelos anunciaran la reunión «el sabbat»: lo que solo se sabe en una dirección no se usa en la otra.)
+const MIN_PARES = 3, PREFERIDO = 0.34, DESCARTE = 0.10, FUERTE = 0.5, FUERTE_PARES = 5;
 function elegir(texto, I, an) {
   const out = [], ws = llave(texto).split(' ').filter(Boolean), cubierta = new Array(ws.length).fill(false), famsDadas = new Set();
   const escritas = String(texto || '').toLowerCase().split(/[^a-z0-9ñáéíóúü]+/).filter(Boolean), raizDe = f => f.split(' ').map(x => x.slice(1)).join(' ');
@@ -230,7 +232,7 @@ function elegir(texto, I, an) {
       const ok = I.est ? (I.est.nOk.get(h.k + '|' + e.id) || 0) : 0, r = n ? ok / n : 0;
       let clase;
       if (e.estado === 'validado' && e.forzar !== false) clase = 'obligatorio';
-      else if (e.estado === 'validado') clase = (n >= MIN_PARES && r >= PREFERIDO) ? 'preferido' : (((n >= DESCARTE_PARES && r < DESCARTE) || /^estudio habla/.test(e.fuente || '')) ? 'descartado' : 'sugerido');
+      else if (e.estado === 'validado') clase = (n >= MIN_PARES && r >= PREFERIDO) ? 'preferido' : ((n >= MIN_PARES && r >= DESCARTE && !/^estudio habla/.test(e.fuente || '')) ? 'sugerido' : 'descartado');
       else clase = 'sugerido';
       if (h.via === 'verbo?' && clase === 'preferido') clase = 'sugerido';     // dos verbos con el mismo tallo (creer, crear): no se impone ninguno
       const f = palabrasGu(e.gu).map(w => familia(w, an)).join(' ');

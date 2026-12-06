@@ -21,7 +21,8 @@ module.exports = function (app, { generarConModelos }) {
       const leer = n => JSON.parse(fs.readFileSync(path.join(DIR, n), 'utf8'));
       const morf = leer('morfologia.json'), lexico = leer('lexico.json'), memoria = leer('memoria.json');
       const an = Analizador.crear(morf, lexico), mem = Memoria.crear(memoria);
-      D = { morf, lexico, an, mem, rev: Revisor.crear({ lexico, analizador: an, memoria: mem }) };
+      // corpus (6-dic-2026): los pares de las publicaciones, sin las frases de SQL; el traductor cuenta en ellos cómo se dice cada palabra
+      D = { morf, lexico, an, mem, rev: Revisor.crear({ lexico, analizador: an, memoria: mem }), corpus: memoria.filter(p => p.f !== 'sql') };
       error = null;
       console.log(`Traductor: datos cargados (${lexico.entradas.length} entradas, ${memoria.length} pares).`);
     } catch (e) { D = null; error = e.code === 'ENOENT' ? 'Faltan los archivos de datos en ' + DIR : e.message; console.log('Traductor sin datos: ' + error); }
@@ -151,21 +152,34 @@ module.exports = function (app, { generarConModelos }) {
   // Modelos del traductor (3-dic-2026, elección de Rubén tras la prueba: 3.5 Flash-Lite, ~1 s por traducción en vez de ~16 s;
   // si falla, gemini-2.5-flash). TRADUCTOR_MODELOS los cambia sin tocar el código. El evaluador de lectura sigue con GEMINI_MODELS.
   const MODELOS_TRADUCTOR = (process.env.TRADUCTOR_MODELOS || 'gemini-3.5-flash-lite,gemini-2.5-flash').split(',').map(m => m.trim()).filter(Boolean);
+  // Modo del traductor (6-dic-2026, Rubén: «el traductor no está usando nuestro léxico»). «nuevo»: el vocabulario validado entra
+  // según lo confirme el corpus, Gemini entrega la traducción por oraciones y el programa la compara con el léxico (ver traductor.js).
+  // Mientras Rubén compara los dos, el modo de todos sigue siendo «anterior»; la prueba pide «modo» en el cuerpo. TRADUCTOR_MODO lo cambia
+  // sin tocar el código. El modo nuevo usa su propia lista de modelos (3.6 Flash, el del medio en la prueba del 3-dic: 8,9 s) y hace la
+  // corrección de vocabulario con el más rápido.
+  const MODO_TRADUCTOR = process.env.TRADUCTOR_MODO === 'nuevo' ? 'nuevo' : 'anterior';
+  const lista = (v, d) => (v || d).split(',').map(m => m.trim()).filter(Boolean);
+  const MODELOS_NUEVO = lista(process.env.TRADUCTOR_MODELOS_NUEVO, 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-2.5-flash');
+  const MODELOS_CORRECCION = lista(process.env.TRADUCTOR_MODELOS_CORRECCION, 'gemini-3.5-flash-lite,gemini-3.6-flash');
   app.post('/api/traducir', acceso(), listo, async (req, res) => {
     const texto = String((req.body || {}).texto || '');
     const pedido = String((req.body || {}).modelo || ''), modelo = MODELOS_PRUEBA.has(pedido) ? pedido : undefined, t0 = Date.now();
+    const pm = String((req.body || {}).modo || ''), modo = (pm === 'nuevo' || pm === 'anterior') ? pm : MODO_TRADUCTOR;
+    const pc = String((req.body || {}).correccion || ''), modelosCorreccion = MODELOS_PRUEBA.has(pc) ? [pc] : MODELOS_CORRECCION;
     if (!texto.trim()) return res.status(400).json({ error: 'Falta el texto.' });
     const admin = esAdmin(req), u = req.usuario.u, lim = limiteDe(req);
     if (!admin && texto.length > 3000) return res.status(400).json({ error: 'El texto es muy largo: hasta 3000 caracteres por traducción.' });
     if (lim !== null && usados(u) >= lim) return res.status(429).json({ error: `Llegaste al límite de ${lim} traducciones de hoy. Mañana puedes seguir.`, restantes: 0 });
     if (lim !== null) sumar(u, 1);
     try {
-      const r = await Traductor.traducir({ texto, D, generarConModelos, modelo, modelos: MODELOS_TRADUCTOR });
+      const r = await Traductor.traducir({ texto, D, generarConModelos, modelo, modelos: modo === 'nuevo' ? MODELOS_NUEVO : MODELOS_TRADUCTOR, modo, modelosCorreccion });
       const ms = Date.now() - t0;
       if (admin) return res.json(Object.assign(r, { ms }));
       res.json({
         traduccion: r.traduccion, notas: r.notas,
-        terminos: r.terminos.filter(t => palabrasGu(t.gu) <= 4).map(t => ({ es: t.es, gu: t.gu, estado: t.estado, tipo: t.tipo })),
+        terminos: r.terminos.filter(t => palabrasGu(t.gu) <= 4).map(t => ({ es: t.es, gu: t.gu, estado: t.estado, tipo: t.tipo, clase: t.clase })),
+        // modo nuevo: la traducción por oraciones (el texto del propio usuario) y la comparación con el léxico (palabras sueltas)
+        oraciones: r.oraciones, lexico: r.lexico, modo: r.modo, modelo_correccion: r.modelo_correccion,
         revision: sinEjemplos(r.revision), restantes: restantes(req), modelo: r.modelo, ms
       });
     } catch (e) {
@@ -202,7 +216,7 @@ module.exports = function (app, { generarConModelos }) {
     if (nota !== undefined) e.nota = String(nota);
     e.fecha = new Date().toISOString().slice(0, 10);
     try { guardarLexico(); } catch (err) { return res.status(500).json({ error: 'No se pudo guardar el léxico.' }); }
-    D.an = Analizador.crear(D.morf, D.lexico); D.rev = Revisor.crear({ lexico: D.lexico, analizador: D.an, memoria: D.mem }); D.idxEs = null;
+    D.an = Analizador.crear(D.morf, D.lexico); D.rev = Revisor.crear({ lexico: D.lexico, analizador: D.an, memoria: D.mem }); D.idxEs = null; D.idx2 = null;
     res.json({ ok: true, entrada: e });
   });
   // Reglas en línea (3-dic-2026): Rubén registra «no usar X → usar Y» desde la pestaña Léxico. Se guardan en lexico.json
@@ -210,7 +224,7 @@ module.exports = function (app, { generarConModelos }) {
   const SUFIJOS = '(?:થી|માં|ને|નો|ની|નું|ના|એ|ો|ા|ી|ું|ોને|ોનો|ોની|ોનું|ોના|ોમાં|ોથી)?';
   const escRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const soloGu = s => /^[઀-૿‌‍ ]+$/.test(s);
-  const reconstruir = () => { D.an = Analizador.crear(D.morf, D.lexico); D.rev = Revisor.crear({ lexico: D.lexico, analizador: D.an, memoria: D.mem }); D.idxEs = null; };
+  const reconstruir = () => { D.an = Analizador.crear(D.morf, D.lexico); D.rev = Revisor.crear({ lexico: D.lexico, analizador: D.an, memoria: D.mem }); D.idxEs = null; D.idx2 = null; };
   app.get('/api/reglas', acceso(), listo, (req, res) => res.json({ reglas: (D.lexico.reglas || []).map(r => ({ id: r.id, mal: r.mal, bien: r.bien, gravedad: r.gravedad, motivo: r.motivo, fecha: r.fecha || '', en_linea: String(r.id).startsWith('u-r-') })) }));
   app.post('/api/reglas', acceso(true), listo, (req, res) => {
     const b = req.body || {}, limpiar = x => String(x || '').trim().replace(/\s+/g, ' ');

@@ -40,7 +40,8 @@ h2{font:700 22px/1.2 "Baloo Bhai 2",sans-serif;margin:22px 0 6px}
 .obs b{font-weight:600}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);border-radius:14px;padding:2px 10px;font-size:15px}
-.chip.validado{border-color:var(--ind)}
+.chip.validado,.chip.obligatorio{border-color:var(--ind)}.chip.preferido{border-color:var(--cur)}.chip.sugerido{border-style:dashed}
+.lx-ok{color:var(--ind);font-weight:700}.lx-no{color:var(--mar);font-weight:700}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 th{font-size:14px;color:var(--soft);font-weight:600}
@@ -159,14 +160,23 @@ function observaciones(rv) {
   if (!rv.observaciones.length) return '<p class="es">Sin observaciones.</p>';
   return rv.observaciones.map(o => `<div class="obs ${esc(o.gravedad)}"><b lang="gu">${esc(o.encontrado)}</b>${o.sugerencia ? ' → <b lang="gu">' + esc(o.sugerencia) + '</b>' : ''} <span class="es">(${esc(o.gravedad)})</span><div>${esc(o.explicacion)}</div>${o.ejemplo ? `<div class="es" lang="gu">Ejemplo: ${esc(o.ejemplo.gu)}</div>` : ''}</div>`).join('');
 }
+// 6-dic-2026: lo que el programa comparó con el léxico después de traducir (modo nuevo).
+function compararLexico(l) {
+  const gu = x => `<b lang="gu">${esc(x)}</b>`, esp = f => f.esperado.map(gu).join(' o ');
+  const bien = l.filter(f => f.estado === 'bien'), corr = l.filter(f => f.estado === 'corregido'), dist = l.filter(f => f.estado === 'distinto');
+  return (bien.length ? `<div class="chips">${bien.map(f => `<span class="chip ${esc(f.clase)}"><span class="lx-ok">✓</span> ${esc(f.es)} → <span lang="gu">${esc(f.esperado[0])}</span></span>`).join('')}</div>` : '')
+    + corr.map(f => `<div class="obs sugerencia"><span class="lx-ok">Corregido:</span> <span class="es">${esc(f.es)}</span> → ${esp(f)}${f.usado ? ` <span class="es">(Gemini había puesto ${gu(f.usado)})</span>` : ''}</div>`).join('')
+    + dist.map(f => `<div class="obs preferido"><span class="lx-no">Distinto:</span> <span class="es">${esc(f.es)}</span>: el léxico dice ${esp(f)}${f.usado ? `; quedó ${gu(f.usado)}` : '; no aparece en la traducción'}${f.por_que ? `<div class="es">${esc(f.por_que)}</div>` : ''}</div>`).join('');
+}
 $('#b-traducir').addEventListener('click', ev => ocupado(ev.target, $('#e-traducir'), async () => {
   const r = await api('/api/traducir', { texto: $('#t-es').value });
   if (r.restantes !== undefined) cupo(r.restantes);
   const ejemplos = r.ejemplos || [];
-  $('#r-traducir').innerHTML = `<div class="caja"><div class="gu" lang="gu" id="salida">${esc(r.traduccion)}</div><div class="fila"><button class="btn" id="b-copiar">Copiar</button><span class="estado" id="e-copiar"></span></div></div>
+  $('#r-traducir').innerHTML = `<div class="caja"><div class="gu" lang="gu" id="salida" style="white-space:pre-wrap">${esc(r.traduccion)}</div><div class="fila"><button class="btn" id="b-copiar">Copiar</button><span class="estado" id="e-copiar"></span></div></div>
+    ${(r.lexico || []).length ? '<h2>Nuestro léxico</h2>' + compararLexico(r.lexico) : ''}
     ${r.notas.length ? '<h2>Por qué</h2>' + r.notas.map(n => `<div class="obs sugerencia"><span class="es">${esc(n.es)}</span> → <b lang="gu">${esc(n.gu)}</b><div>${esc(n.por_que)}</div></div>`).join('') : ''}
     <h2>Revisión</h2>${observaciones(r.revision)}${r.revision.nuevas.length ? `<p class="es">Palabras que no están en el léxico: <span lang="gu">${r.revision.nuevas.map(esc).join(', ')}</span></p>` : ''}
-    ${r.terminos.length ? `<h2>Términos del léxico</h2><div class="chips">${r.terminos.map(t => `<span class="chip ${esc(t.estado)}">${esc(t.es)} → <span lang="gu">${esc(t.gu)}</span></span>`).join('')}</div>` : ''}
+    ${r.terminos.length ? `<h2>${r.modo === 'nuevo' ? 'Vocabulario que recibió Gemini' : 'Términos del léxico'}</h2>${r.modo === 'nuevo' ? '<p class="es">Borde azul: obligatorio. Amarillo: de la congregación, confirmado en las publicaciones. Punteado: sugerido.</p>' : ''}<div class="chips">${r.terminos.map(t => `<span class="chip ${esc(t.clase || t.estado)}" title="${esc(t.clase || t.estado)}">${esc(t.es)} → <span lang="gu">${esc(t.gu)}</span></span>`).join('')}</div>` : ''}
     ${ejemplos.length ? `<details><summary>Ejemplos reales que se usaron (${ejemplos.length})</summary>${ejemplos.map(e => `<div class="caja"><div class="gu" lang="gu">${esc(e.gu)}</div><div class="es">${esc(e.es)}</div></div>`).join('')}</details>` : ''}`;
   $('#b-copiar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(r.traduccion); $('#e-copiar').textContent = 'Copiado.'; } catch (e) { $('#e-copiar').textContent = 'No se pudo copiar: selecciónalo a mano.'; } });
 }));

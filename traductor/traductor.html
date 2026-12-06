@@ -169,6 +169,7 @@ function compararLexico(l) {
     + dist.map(f => `<div class="obs preferido"><span class="lx-no">Distinto:</span> <span class="es">${esc(f.es)}</span>: el léxico dice ${esp(f)}${f.usado ? `; quedó ${gu(f.usado)}` : '; no aparece en la traducción'}${f.por_que ? `<div class="es">${esc(f.por_que)}</div>` : ''}</div>`).join('');
 }
 $('#b-traducir').addEventListener('click', ev => ocupado(ev.target, $('#e-traducir'), async () => {
+  $('#e-traducir').textContent = 'Traduciendo… suele tardar unos 10 segundos.';
   const r = await api('/api/traducir', { texto: $('#t-es').value });
   if (r.restantes !== undefined) cupo(r.restantes);
   const ejemplos = r.ejemplos || [];

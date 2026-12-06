@@ -154,10 +154,11 @@ module.exports = function (app, { generarConModelos }) {
   const MODELOS_TRADUCTOR = (process.env.TRADUCTOR_MODELOS || 'gemini-3.5-flash-lite,gemini-2.5-flash').split(',').map(m => m.trim()).filter(Boolean);
   // Modo del traductor (6-dic-2026, Rubén: «el traductor no está usando nuestro léxico»). «nuevo»: el vocabulario validado entra
   // según lo confirme el corpus, Gemini entrega la traducción por oraciones y el programa la compara con el léxico (ver traductor.js).
-  // Mientras Rubén compara los dos, el modo de todos sigue siendo «anterior»; la prueba pide «modo» en el cuerpo. TRADUCTOR_MODO lo cambia
-  // sin tocar el código. El modo nuevo usa su propia lista de modelos (3.6 Flash, el del medio en la prueba del 3-dic: 8,9 s) y hace la
-  // corrección de vocabulario con el más rápido.
-  const MODO_TRADUCTOR = process.env.TRADUCTOR_MODO === 'nuevo' ? 'nuevo' : 'anterior';
+  // Elección de Rubén tras la prueba en línea del 6-dic (9 textos, tres maneras): el modo nuevo con 3.6 Flash para todos. «Mejor que
+  // demore un poquito a tener un dolor de cabeza que nos complique la programación» (8,6 s de promedio contra 1,1 s). El anterior sigue
+  // disponible con «modo: anterior» en el cuerpo o TRADUCTOR_MODO=anterior, por si hay que volver; se quita en el próximo cambio.
+  // El modo nuevo usa su propia lista de modelos y hace la corrección de vocabulario con el más rápido.
+  const MODO_TRADUCTOR = process.env.TRADUCTOR_MODO === 'anterior' ? 'anterior' : 'nuevo';
   const lista = (v, d) => (v || d).split(',').map(m => m.trim()).filter(Boolean);
   const MODELOS_NUEVO = lista(process.env.TRADUCTOR_MODELOS_NUEVO, 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-2.5-flash');
   const MODELOS_CORRECCION = lista(process.env.TRADUCTOR_MODELOS_CORRECCION, 'gemini-3.5-flash-lite,gemini-3.6-flash');

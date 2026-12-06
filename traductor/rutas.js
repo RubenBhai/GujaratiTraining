@@ -10,8 +10,10 @@
 // ponga TRADUCTOR_LIMITE_PUBLICO (por persona, según la IP). TRADUCTOR_ABIERTO=0 vuelve a pedir cuenta.
 // Si no se pone TRADUCTOR_ADMINS, toda cuenta de USUARIOS_JSON entra como administrador (igual que antes del 30-nov).
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), express = require('express');
-const Analizador = require('./analizador'), Memoria = require('./memoria'), Revisor = require('./revisor'), Traductor = require('./traductor');
+const Analizador = require('./analizador'), Memoria = require('./memoria'), Revisor = require('./revisor'), Traductor = require('./traductor'), Estudio = require('./estudio');
 const ARCHIVOS = ['morfologia.json', 'lexico.json', 'memoria.json'];
+// estudios.json (6-dic-2026): el estudio de cada semana, por párrafos. Es opcional: sin él, el traductor trabaja igual y la opción no aparece.
+const OPCIONALES = ['estudios.json'];
 const GW = /[઀-૿]+/g;
 module.exports = function (app, { generarConModelos }) {
   const DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'datos_privados');
@@ -123,7 +125,7 @@ module.exports = function (app, { generarConModelos }) {
   app.get('/traductor/:archivo(analizador|memoria|revisor).js', (req, res) => res.type('application/javascript').sendFile(path.join(__dirname, req.params.archivo + '.js')));
   app.get('/api/traductor/estado', acceso(), (req, res) => res.json({
     listo: !!D, error: esAdmin(req) ? error : undefined, rol: req.usuario.rol,
-    entradas: D ? D.lexico.entradas.length : 0, pares: D ? D.mem.tamano : 0,
+    entradas: D ? D.lexico.entradas.length : 0, pares: D ? D.mem.tamano : 0, estudios: EST.length,
     restantes: restantes(req), limite: limiteDe(req), mias: esPublico(req) ? 0 : Object.keys(misPalabras(req.usuario.u)).length, abierto: ABIERTO
   }));
 
@@ -145,6 +147,54 @@ module.exports = function (app, { generarConModelos }) {
     const { texto, lado } = req.body || {};
     if (!texto) return res.status(400).json({ error: 'Falta el texto.' });
     res.json(D.mem.buscar(String(texto), { lado: lado === 'gu' ? 'gu' : 'es', k: Math.min(10, Number((req.body || {}).k) || 5) }));
+  });
+  // ---------- El estudio de la semana (6-dic-2026) ----------
+  // Rubén: en la página de traducción, la opción «Usar palabras del estudio de esta semana»; «tener en alguna parte todas las palabras
+  // y frases y expresiones claves» del estudio; y el comentario lo escribe siempre el hermano («deben pensar por ellos mismos»).
+  // estudios.json trae cada estudio por párrafos, con su pregunta, en los dos idiomas: eso solo lo ve Gemini, como contexto. La página
+  // recibe la semana, los números de párrafo y la lista de palabras y expresiones (hasta 4 palabras), nunca el texto (regla R8).
+  // La lista la calcula estudio.js; lo que Rubén quita o pone se guarda en estudios_cambios.json y manda sobre la cuenta automática.
+  const ARCH_EST = path.join(DIR, 'estudios.json'), ARCH_EST_C = path.join(DIR, 'estudios_cambios.json');
+  let EST = [], EST_C = {};
+  function cargarEstudios() {
+    try { const j = JSON.parse(fs.readFileSync(ARCH_EST, 'utf8')); EST = Array.isArray(j.estudios) ? j.estudios.filter(e => e && e.f && Array.isArray(e.parrafos)) : []; }
+    catch (e) { EST = []; }
+    console.log(`Traductor: ${EST.length} estudios cargados.`);
+  }
+  cargarEstudios();
+  try { EST_C = JSON.parse(fs.readFileSync(ARCH_EST_C, 'utf8')) || {}; } catch (e) { EST_C = {}; }
+  const estudioDeHoy = () => Estudio.deLaSemana(EST, Estudio.hoy());
+  const cortas = x => palabrasGu(x.gu) >= 1 && palabrasGu(x.gu) <= 4 && String(x.es).trim().split(/\s+/).length <= 4;
+  app.get('/api/estudio', acceso(), listo, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const admin = esAdmin(req), hoyE = estudioDeHoy(), pedido = admin && req.query.f ? EST.find(e => e.f === String(req.query.f)) : null, e = pedido || hoyE;
+    if (!e) return res.json({ hay: false, estudios: admin ? EST.length : undefined });
+    const i = EST.indexOf(e), c = Estudio.cambiosDe(e, EST_C), corto = x => x ? { f: x.f, semana: x.semana } : null;
+    res.json(Object.assign({
+      hay: true, f: e.f, semana: e.semana || '', actual: e === hoyE, parrafos: e.parrafos.map(p => p.n),
+      terminos: Estudio.lista(e, D, EST_C).filter(cortas).map(x => ({ es: x.es, gu: x.gu, origen: x.origen, n: x.n }))
+    }, admin ? { quitados: c.quitar || [], anterior: corto(EST[i - 1]), siguiente: corto(EST[i + 1]) } : {}));
+  });
+  app.post('/api/estudio', acceso(true), listo, (req, res) => {
+    const b = req.body || {}, e = b.f ? EST.find(x => x.f === String(b.f)) : estudioDeHoy();
+    if (!e) return res.status(404).json({ error: 'No hay un estudio para esa semana.' });
+    const limpiar = x => String(x == null ? '' : x).replace(/\s+/g, ' ').trim(), es = limpiar(b.es), gu = limpiar(b.gu), k = Traductor.nuevo.llave(es);
+    if (!k || es.length > 60 || es.split(' ').length > 4) return res.status(400).json({ error: 'Escribe la palabra o expresión en español (hasta 4 palabras).' });
+    // se parte de lo que ya hay en la página o, la primera vez, de los cambios que vinieron en estudios.json
+    const antes = JSON.stringify(EST_C[e.f] || null), c = JSON.parse(JSON.stringify(Estudio.cambiosDe(e, EST_C))), igual = x => Traductor.nuevo.llave(x) === k;
+    c.quitar = (c.quitar || []).filter(x => !igual(x)); c.poner = c.poner || [];
+    const puesto = c.poner.some(x => igual(x.es));
+    if (b.accion === 'poner') {
+      if (!gu || gu.length > 60 || !soloGu(gu) || palabrasGu(gu) > 4) return res.status(400).json({ error: 'Escribe cómo se dice en gujarati (hasta 4 palabras).' });
+      c.poner = c.poner.filter(x => !igual(x.es)); c.poner.unshift({ es, gu, fecha: new Date().toISOString().slice(0, 10) });
+      if (c.poner.length > 200) return res.status(400).json({ error: 'La lista de este estudio ya está llena.' });
+    } else if (b.accion === 'quitar') { if (puesto) c.poner = c.poner.filter(x => !igual(x.es)); else c.quitar.push(es); }
+    else if (b.accion !== 'devolver') return res.status(400).json({ error: 'No entendí qué hacer con esa palabra.' });
+    // aunque quede vacío se guarda: «sin cambios» hecho en la página manda sobre los cambios que vinieron en el archivo
+    EST_C[e.f] = c;
+    try { fs.mkdirSync(DIR, { recursive: true }); const tmp = ARCH_EST_C + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(EST_C)); fs.renameSync(tmp, ARCH_EST_C); }
+    catch (err) { const a = JSON.parse(antes); if (a) EST_C[e.f] = a; else delete EST_C[e.f]; return res.status(500).json({ error: 'No se pudo guardar.' }); }
+    res.json({ ok: true });
   });
   // Prueba de modelos (3-dic-2026): el cuerpo puede pedir uno de estos (todos Flash, de costo parecido); otro se ignora.
   // La respuesta dice qué modelo contestó y cuántos milisegundos tardó.
@@ -173,14 +223,18 @@ module.exports = function (app, { generarConModelos }) {
     if (lim !== null && usados(u) >= lim) return res.status(429).json({ error: `Llegaste al límite de ${lim} traducciones de hoy. Mañana puedes seguir.`, restantes: 0 });
     if (lim !== null) sumar(u, 1);
     try {
-      const r = await Traductor.traducir({ texto, D, generarConModelos, modelo, modelos: modo === 'nuevo' ? MODELOS_NUEVO : MODELOS_TRADUCTOR, modo, modelosCorreccion });
+      // «estudio: true» (y, si el hermano lo sabe, «parrafo: N»): el traductor recibe el párrafo, su pregunta y las palabras del estudio.
+      // Solo el administrador puede pedir el estudio de otra semana («estudio_f»), para probar el que viene.
+      const cuerpo = req.body || {}, eSem = (cuerpo.estudio && modo === 'nuevo') ? ((admin && cuerpo.estudio_f && EST.find(x => x.f === String(cuerpo.estudio_f))) || estudioDeHoy()) : null;
+      const estudio = eSem ? Estudio.contexto(eSem, D, EST_C, texto, cuerpo.parrafo) : null;
+      const r = await Traductor.traducir({ texto, D, generarConModelos, modelo, modelos: modo === 'nuevo' ? MODELOS_NUEVO : MODELOS_TRADUCTOR, modo, modelosCorreccion, estudio });
       const ms = Date.now() - t0;
       if (admin) return res.json(Object.assign(r, { ms }));
       res.json({
         traduccion: r.traduccion, notas: r.notas,
         terminos: r.terminos.filter(t => palabrasGu(t.gu) <= 4).map(t => ({ es: t.es, gu: t.gu, estado: t.estado, tipo: t.tipo, clase: t.clase })),
         // modo nuevo: la traducción por oraciones (el texto del propio usuario) y la comparación con el léxico (palabras sueltas)
-        oraciones: r.oraciones, lexico: r.lexico, modo: r.modo, modelo_correccion: r.modelo_correccion,
+        oraciones: r.oraciones, lexico: r.lexico, modo: r.modo, modelo_correccion: r.modelo_correccion, estudio: r.estudio || null,
         revision: sinEjemplos(r.revision), restantes: restantes(req), modelo: r.modelo, ms
       });
     } catch (e) {
@@ -305,14 +359,15 @@ module.exports = function (app, { generarConModelos }) {
   app.get('/api/lexico/descargar', acceso(true), listo, (req, res) => res.json(D.lexico));
   app.post('/api/datos/:nombre', acceso(true), express.raw({ type: '*/*', limit: '40mb' }), (req, res) => {
     const n = req.params.nombre;
-    if (!ARCHIVOS.includes(n)) return res.status(400).json({ error: 'Solo se aceptan: ' + ARCHIVOS.join(', ') });
+    if (!ARCHIVOS.includes(n) && !OPCIONALES.includes(n)) return res.status(400).json({ error: 'Solo se aceptan: ' + ARCHIVOS.concat(OPCIONALES).join(', ') });
     try {
       const txt = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '';
-      JSON.parse(txt);
+      const j = JSON.parse(txt);
+      if (n === 'estudios.json' && !Array.isArray(j.estudios)) throw new Error('sin estudios');
       fs.mkdirSync(DIR, { recursive: true });
       const tmp = path.join(DIR, n + '.tmp'); fs.writeFileSync(tmp, txt); fs.renameSync(tmp, path.join(DIR, n));
     } catch (e) { return res.status(400).json({ error: 'El archivo no es un JSON válido o no se pudo guardar.' }); }
-    cargar();
-    res.json({ ok: true, listo: !!D, detalle: error });
+    if (n === 'estudios.json') cargarEstudios(); else cargar();
+    res.json({ ok: true, listo: !!D, detalle: error, estudios: EST.length });
   });
 };

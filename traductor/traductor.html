@@ -40,7 +40,8 @@ h2{font:700 22px/1.2 "Baloo Bhai 2",sans-serif;margin:22px 0 6px}
 .obs b{font-weight:600}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);border-radius:14px;padding:2px 10px;font-size:15px}
-.chip.validado,.chip.obligatorio{border-color:var(--ind)}.chip.preferido{border-color:var(--cur)}.chip.sugerido{border-style:dashed}
+.chip.validado,.chip.obligatorio{border-color:var(--ind)}.chip.preferido{border-color:var(--cur)}.chip.sugerido{border-style:dashed}.chip.estudio{border-color:var(--mar);border-width:1.5px}
+.est-op{margin-top:12px;padding:12px 14px}.est-op .es{margin:4px 0 0}.est-op .fila{margin-top:8px}.est-op .fila label{margin:0}
 .lx-ok{color:var(--ind);font-weight:700}.lx-no{color:var(--mar);font-weight:700}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -74,6 +75,9 @@ td input.lx-es{min-width:12em;font-size:15px;padding:6px 8px}
   <section id="app" hidden>
     <nav role="tablist"><button data-t="traducir" aria-selected="true">Traducir</button><button data-t="revisar">Revisar</button><button data-t="analizar">Analizar</button><button data-t="lexico">Léxico</button><button data-t="curiosos">Para curiosos</button><button data-t="datos">Datos</button></nav>
     <div data-p="traducir"><p class="es" id="aviso-publico" hidden>Abierto para todos: escribe en español y recibe el gujarati, con el porqué de cada término y una revisión de lo que salió.</p><label for="t-es">Texto en español</label><textarea id="t-es" lang="es" placeholder="Escribe o pega tu comentario en español."></textarea>
+      <div class="caja est-op" id="est-caja" hidden><label class="chk"><input type="checkbox" id="est-usar"> Usar palabras del estudio de esta semana</label>
+        <p class="es" id="est-semana"></p>
+        <div class="fila" id="est-fila" hidden><label for="est-parrafo">Mi comentario es del párrafo</label><select id="est-parrafo"></select></div></div>
       <div class="fila"><button class="btn pri" id="b-traducir">Traducir</button><span class="estado" id="e-traducir"></span></div><p class="es" id="cupo" hidden></p><div id="r-traducir"></div></div>
     <div data-p="revisar" hidden><label for="t-gu">Texto en gujarati</label><textarea id="t-gu" lang="gu"></textarea>
       <div class="fila"><button class="btn pri" id="b-revisar">Revisar</button><span class="estado" id="e-revisar"></span></div><div id="r-revisar"></div></div>
@@ -81,6 +85,15 @@ td input.lx-es{min-width:12em;font-size:15px;padding:6px 8px}
       <div class="fila"><button class="btn pri" id="b-analizar">Analizar</button><span class="estado" id="e-analizar"></span></div><div id="r-analizar"></div></div>
     <div data-p="lexico" hidden><label for="q">Buscar en el léxico (gujarati o español)</label><input id="q" type="search">
       <div class="fila"><button class="btn pri" id="b-buscar">Buscar</button><button class="btn" id="b-validados">Ver validados</button><span class="estado" id="e-lexico"></span></div><div id="r-lexico"></div>
+      <div id="est-seccion" hidden><h2 id="est-titulo">Palabras del estudio de esta semana</h2>
+        <p class="es" id="est-info"></p>
+        <div id="r-estudio"></div>
+        <form id="f-estudio" class="caja" hidden>
+          <div class="dos"><div><label for="es-es">En español (hasta 4 palabras)</label><input id="es-es" type="text" autocomplete="off"></div>
+            <div><label for="es-gu">En gujarati</label><input id="es-gu" type="text" lang="gu" autocomplete="off"></div></div>
+          <div class="fila"><button class="btn pri" type="submit">Agregar o cambiar</button><span class="estado" id="e-estudio"></span></div>
+        </form>
+        <div class="fila" id="est-nav" hidden><button class="btn" type="button" id="b-est-ant">← Estudio anterior</button><button class="btn" type="button" id="b-est-hoy">Esta semana</button><button class="btn" type="button" id="b-est-sig">Estudio siguiente →</button></div></div>
       <h2>Palabras que no usamos</h2>
       <p class="es">Cuando el traductor trae una palabra que no se usa en la congregación, aquí se anota cuál sí se usa. El traductor la evita y el revisor la marca.</p>
       <form id="f-regla" class="caja" hidden>
@@ -97,10 +110,11 @@ td input.lx-es{min-width:12em;font-size:15px;padding:6px 8px}
         <input id="cu-q" type="search" placeholder="Buscar en gujarati o en español" aria-label="Buscar" style="flex:1 1 220px;width:auto"><span class="estado" id="e-cur"></span></div>
       <div id="r-cur"></div></div>
     <div data-p="datos" hidden><div class="caja" id="r-estado">…</div>
-      <h2>Subir los datos privados</h2><p class="es">Los tres archivos están en tu PC, en <b>_claude\traductor\datos_railway</b>. Se guardan en el volumen de Railway, nunca en GitHub.</p>
+      <h2>Subir los datos privados</h2><p class="es">Los archivos están en tu PC, en <b>_claude\traductor\datos_railway</b>. Se guardan en el volumen de Railway, nunca en GitHub.</p>
       <label for="d-morf">morfologia.json</label><input id="d-morf" type="file" accept=".json" data-n="morfologia.json">
       <label for="d-lex">lexico.json</label><input id="d-lex" type="file" accept=".json" data-n="lexico.json">
       <label for="d-mem">memoria.json</label><input id="d-mem" type="file" accept=".json" data-n="memoria.json">
+      <label for="d-est">estudios.json (el estudio de cada semana)</label><input id="d-est" type="file" accept=".json" data-n="estudios.json">
       <div class="fila"><button class="btn pri" id="b-subir">Subir</button><span class="estado" id="e-datos"></span></div>
       <div class="fila"><button class="btn" id="b-bajar">Descargar el léxico</button><a id="a-bajar" hidden>lexico.json</a></div></div>
   </section>
@@ -125,10 +139,10 @@ function verLogin() { $('#app').hidden = true; $('#login').hidden = false; $('#b
 function salir() { token = ''; rol = ''; try { sessionStorage.removeItem('tr_token'); sessionStorage.removeItem('tr_rol'); } catch (e) {} iniciar(); }
 function entrar() {
   $('#login').hidden = true; $('#app').hidden = false; $('#e-login').textContent = '';
-  $('nav [data-t="datos"]').hidden = !admin(); $('nav [data-t="curiosos"]').hidden = !admin(); $('#aviso-publico').hidden = !publico(); $('#f-regla').hidden = !admin();
+  $('nav [data-t="datos"]').hidden = !admin(); $('nav [data-t="curiosos"]').hidden = !admin(); $('#aviso-publico').hidden = !publico(); $('#f-regla').hidden = !admin(); $('#f-estudio').hidden = !admin(); $('#est-nav').hidden = !admin();
   const c = $('#b-cuenta'); c.hidden = false; c.textContent = publico() ? 'Entrar' : 'Salir'; c.title = publico() ? 'Entrar con tu cuenta (administrador)' : 'Cerrar tu sesión';
   if ($('nav [aria-selected="true"]').hidden) $('nav [data-t="traducir"]').click();
-  estado();
+  estado(); estudio();
 }
 async function iniciar() {
   if (token) return entrar();
@@ -153,7 +167,7 @@ document.querySelectorAll('nav button').forEach(b => b.addEventListener('click',
   document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
   document.querySelectorAll('[data-p]').forEach(p => { p.hidden = p.dataset.p !== b.dataset.t; });
   if (b.dataset.t === 'datos') estado();
-  if (b.dataset.t === 'lexico') reglas();
+  if (b.dataset.t === 'lexico') { reglas(); pintarEstudio(); }
   if (b.dataset.t === 'curiosos') curiosos();
 }));
 function observaciones(rv) {
@@ -170,14 +184,16 @@ function compararLexico(l) {
 }
 $('#b-traducir').addEventListener('click', ev => ocupado(ev.target, $('#e-traducir'), async () => {
   $('#e-traducir').textContent = 'Traduciendo… suele tardar unos 10 segundos.';
-  const r = await api('/api/traducir', { texto: $('#t-es').value });
+  const conEstudio = !$('#est-caja').hidden && $('#est-usar').checked, parrafo = Number($('#est-parrafo').value) || undefined;
+  const r = await api('/api/traducir', Object.assign({ texto: $('#t-es').value }, conEstudio ? { estudio: true, parrafo } : {}));
   if (r.restantes !== undefined) cupo(r.restantes);
+  const e = r.estudio, deEstudio = !e ? '' : `<p class="es">Con el estudio de esta semana${e.parrafo ? `, párrafo ${esc(e.parrafo)}${e.elegido ? '' : ' (el más parecido a tu comentario)'}` : ': no encontré a qué párrafo corresponde; elige el número y traduce de nuevo'}.</p>`;
   const ejemplos = r.ejemplos || [];
-  $('#r-traducir').innerHTML = `<div class="caja"><div class="gu" lang="gu" id="salida" style="white-space:pre-wrap">${esc(r.traduccion)}</div><div class="fila"><button class="btn" id="b-copiar">Copiar</button><span class="estado" id="e-copiar"></span></div></div>
+  $('#r-traducir').innerHTML = `<div class="caja"><div class="gu" lang="gu" id="salida" style="white-space:pre-wrap">${esc(r.traduccion)}</div><div class="fila"><button class="btn" id="b-copiar">Copiar</button><span class="estado" id="e-copiar"></span></div></div>${deEstudio}
     ${(r.lexico || []).length ? '<h2>Nuestro léxico</h2>' + compararLexico(r.lexico) : ''}
     ${r.notas.length ? '<h2>Por qué</h2>' + r.notas.map(n => `<div class="obs sugerencia"><span class="es">${esc(n.es)}</span> → <b lang="gu">${esc(n.gu)}</b><div>${esc(n.por_que)}</div></div>`).join('') : ''}
     <h2>Revisión</h2>${observaciones(r.revision)}${r.revision.nuevas.length ? `<p class="es">Palabras que no están en el léxico: <span lang="gu">${r.revision.nuevas.map(esc).join(', ')}</span></p>` : ''}
-    ${r.terminos.length ? `<h2>${r.modo === 'nuevo' ? 'Vocabulario que recibió Gemini' : 'Términos del léxico'}</h2>${r.modo === 'nuevo' ? '<p class="es">Borde azul: obligatorio. Amarillo: de la congregación, confirmado en las publicaciones. Punteado: sugerido.</p>' : ''}<div class="chips">${r.terminos.map(t => `<span class="chip ${esc(t.clase || t.estado)}" title="${esc(t.clase || t.estado)}">${esc(t.es)} → <span lang="gu">${esc(t.gu)}</span></span>`).join('')}</div>` : ''}
+    ${r.terminos.length ? `<h2>${r.modo === 'nuevo' ? 'Vocabulario que recibió Gemini' : 'Términos del léxico'}</h2>${r.modo === 'nuevo' ? `<p class="es">${r.terminos.some(t => t.clase === 'estudio') ? 'Borde rojo: del estudio de esta semana. ' : ''}Borde azul: obligatorio. Amarillo: de la congregación, confirmado en las publicaciones. Punteado: sugerido.</p>` : ''}<div class="chips">${r.terminos.map(t => `<span class="chip ${esc(t.clase || t.estado)}" title="${esc(t.clase || t.estado)}">${esc(t.es)} → <span lang="gu">${esc(t.gu)}</span></span>`).join('')}</div>` : ''}
     ${ejemplos.length ? `<details><summary>Ejemplos reales que se usaron (${ejemplos.length})</summary>${ejemplos.map(e => `<div class="caja"><div class="gu" lang="gu">${esc(e.gu)}</div><div class="es">${esc(e.es)}</div></div>`).join('')}</details>` : ''}`;
   $('#b-copiar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(r.traduccion); $('#e-copiar').textContent = 'Copiado.'; } catch (e) { $('#e-copiar').textContent = 'No se pudo copiar: selecciónalo a mano.'; } });
 }));
@@ -323,15 +339,68 @@ document.addEventListener('click', async ev => {
     nueva.querySelector('.estado').textContent = r.cambio ? 'Guardado. El curso ya lo muestra.' : 'Volvió al original.';
   } catch (e) { nota.textContent = e.message; b.disabled = false; }
 });
+// El estudio de la semana (6-dic-2026). Rubén: la opción «Usar palabras del estudio de esta semana» en la página de traducción, y la
+// lista de palabras y expresiones clave en un solo lugar (aquí, en Léxico, donde él la corrige). El hermano escribe su comentario; el
+// traductor solo lo pasa a gujarati. La página recibe la semana, los números de párrafo y la lista: nunca el texto del estudio.
+let SEM = null, VISTA = null;
+async function estudio(f) {
+  let r = null;
+  try { r = await api('/api/estudio' + (f ? '?f=' + encodeURIComponent(f) : '')); } catch (e) { r = null; }
+  if (!f) {
+    const primera = !SEM, elegido = $('#est-parrafo').value;
+    SEM = r && r.hay ? r : null;
+    $('#est-caja').hidden = !SEM;
+    if (SEM) {
+      $('#est-semana').textContent = `«La Atalaya», ${SEM.semana}. Tú escribes el comentario; sale en gujarati con las palabras del estudio.`;
+      $('#est-parrafo').innerHTML = '<option value="">que el traductor lo busque</option>' + SEM.parrafos.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      $('#est-parrafo').value = SEM.parrafos.map(String).includes(elegido) ? elegido : '';
+      if (primera) { let guardado = ''; try { guardado = localStorage.getItem('tr_estudio') || ''; } catch (e) {} $('#est-usar').checked = guardado === '1'; }
+      $('#est-fila').hidden = !$('#est-usar').checked;
+    }
+  }
+  VISTA = r && r.hay ? r : null; pintarEstudio();
+}
+$('#est-usar').addEventListener('change', ev => { $('#est-fila').hidden = !ev.target.checked; try { localStorage.setItem('tr_estudio', ev.target.checked ? '1' : '0'); } catch (e) {} });
+function pintarEstudio() {
+  const e = VISTA, s = $('#est-seccion');
+  s.hidden = !e; if (!e) return;
+  $('#est-titulo').textContent = e.actual ? 'Palabras del estudio de esta semana' : 'Palabras de otro estudio';
+  $('#est-info').textContent = `«La Atalaya», ${e.semana}. ` + (admin() ? 'Quita lo que no sirva y agrega lo que falte: el traductor usa esta lista cuando alguien marca la opción.' : 'El traductor las usa cuando marcas «Usar palabras del estudio de esta semana».');
+  const ts = e.terminos || [];
+  if (!admin()) $('#r-estudio').innerHTML = ts.length ? `<div class="chips">${ts.map(t => `<span class="chip">${esc(t.es)} → <span lang="gu">${esc(t.gu)}</span></span>`).join('')}</div>` : '<p class="es">Todavía no hay palabras.</p>';
+  else {
+    const de = t => t.origen === 'Rubén' ? 'tuya' : t.origen === 'estudio' ? `expresión, ${t.n} veces` : `${t.origen === 'léxico' ? 'validada' : 'sin validar'}, ${t.n} ${t.n === 1 ? 'vez' : 'veces'}`;
+    $('#r-estudio').innerHTML = (ts.length ? `<div class="scroll"><table><thead><tr><th>Español</th><th>Gujarati</th><th>De dónde sale</th><th></th></tr></thead><tbody>${ts.map(t => `<tr><td>${esc(t.es)}</td><td class="g" lang="gu">${esc(t.gu)}</td><td class="es">${esc(de(t))}</td><td><button class="btn" type="button" data-est="quitar" data-es="${esc(t.es)}">Quitar</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="es">Todavía no hay palabras.</p>')
+      + ((e.quitados || []).length ? `<p class="es">Quitadas (pulsa una para devolverla):</p><div class="fila">${e.quitados.map(x => `<button class="btn" type="button" data-est="devolver" data-es="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '');
+    $('#b-est-ant').hidden = !e.anterior; $('#b-est-sig').hidden = !e.siguiente; $('#b-est-hoy').hidden = !!e.actual || !SEM;
+    if (e.anterior) $('#b-est-ant').title = e.anterior.semana; if (e.siguiente) $('#b-est-sig').title = e.siguiente.semana;
+  }
+}
+async function cambiarEstudio(cuerpo, nota) {
+  nota.textContent = 'Guardando…';
+  try { await api('/api/estudio', Object.assign({ f: VISTA.f }, cuerpo)); await estudio(VISTA.actual ? undefined : VISTA.f); nota.textContent = 'Guardado.'; return true; }
+  catch (e) { nota.textContent = e.message; return false; }
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-est]'); if (!b || !VISTA) return;
+  b.disabled = true; cambiarEstudio({ accion: b.dataset.est, es: b.dataset.es }, $('#e-estudio')).then(ok => { if (!ok) b.disabled = false; });
+});
+$('#f-estudio').addEventListener('submit', async ev => {
+  ev.preventDefault(); if (!VISTA) return;
+  if (await cambiarEstudio({ accion: 'poner', es: $('#es-es').value, gu: $('#es-gu').value }, $('#e-estudio'))) { $('#es-es').value = ''; $('#es-gu').value = ''; }
+});
+$('#b-est-ant').addEventListener('click', () => VISTA && VISTA.anterior && estudio(VISTA.anterior.f));
+$('#b-est-sig').addEventListener('click', () => VISTA && VISTA.siguiente && estudio(VISTA.siguiente.f));
+$('#b-est-hoy').addEventListener('click', () => estudio());
 async function estado() {
-  try { const r = await api('/api/traductor/estado'); cupo(r.restantes); $('#r-estado').textContent = r.listo ? `Datos cargados: ${r.entradas} entradas del léxico y ${r.pares} pares en la memoria.` : 'Todavía sin datos: ' + (r.error || ''); }
+  try { const r = await api('/api/traductor/estado'); cupo(r.restantes); $('#r-estado').textContent = r.listo ? `Datos cargados: ${r.entradas} entradas del léxico, ${r.pares} pares en la memoria y ${r.estudios || 0} estudios.` : 'Todavía sin datos: ' + (r.error || ''); }
   catch (e) { $('#r-estado').textContent = e.message; }
 }
 $('#b-subir').addEventListener('click', ev => ocupado(ev.target, $('#e-datos'), async () => {
   const fs = [...document.querySelectorAll('input[type=file][data-n]')].filter(i => i.files.length);
   if (!fs.length) throw new Error('Elige al menos un archivo.');
   for (const i of fs) { $('#e-datos').textContent = 'Subiendo ' + i.dataset.n + '…'; await api('/api/datos/' + i.dataset.n, i.files[0], { headers: { 'content-type': 'application/octet-stream' } }); }
-  await estado();
+  await estado(); await estudio();
 }));
 $('#b-bajar').addEventListener('click', async () => {
   try { const j = await api('/api/lexico/descargar'); const a = $('#a-bajar'); a.href = URL.createObjectURL(new Blob([JSON.stringify(j)], { type: 'application/json' })); a.download = 'lexico.json'; a.hidden = false; a.textContent = 'Guardar lexico.json (' + j.entradas.length + ' entradas)'; }

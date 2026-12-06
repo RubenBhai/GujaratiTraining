@@ -173,10 +173,10 @@ const VACIAS = new Set(('el la los las un una unos unas de del al a en y o u e q
   'otro otra otros otras mucho mucha muchos muchas tan tanto algo era eran sea sean fueron estaba estaban estamos estoy estar haber he has hemos habia tiene tienen tener hace hacer puede pueden poder dice decir ' +
   'ni desde hacia').split(' '));
 function indiceCorpus(corpus, an) {
-  const vocab = new Set(), P = [], df = new Map(), porForma = new Map(), porTallo = new Map();
+  const vocab = new Set(), P = [], df = new Map(), porForma = new Map(), porTallo = new Map(), formas = new Set();
   for (const p of corpus || []) {
     const ws = [...new Set(llave(p.es).split(' ').filter(w => w.length > 2 && !VACIAS.has(w)))], fams = new Map();
-    for (const w of palabrasGu(p.gu)) { if (/^[\u0AE6-\u0AEF]+$/.test(w)) continue; const f = familia(w, an); if (!fams.has(f)) fams.set(f, w); }
+    for (const w of palabrasGu(p.gu)) { if (/^[\u0AE6-\u0AEF]+$/.test(w)) continue; formas.add(w); const f = familia(w, an); if (!fams.has(f)) fams.set(f, w); }
     for (const f of fams.keys()) df.set(f, (df.get(f) || 0) + 1);
     for (const w of ws) vocab.add(w);
     P.push({ ws, fams });
@@ -184,17 +184,53 @@ function indiceCorpus(corpus, an) {
   const singular = w => (w.endsWith('es') && vocab.has(w.slice(0, -2))) ? w.slice(0, -2) : ((w.endsWith('s') && vocab.has(w.slice(0, -1))) ? w.slice(0, -1) : w);
   const meter = (m, k, i) => { let s = m.get(k); if (!s) m.set(k, s = new Set()); s.add(i); };
   P.forEach((p, i) => { for (const w of p.ws) { meter(porForma, singular(w), i); meter(porTallo, talloVerbo(w), i); } });
-  return { P, df, porForma, porTallo, singular, vocab };
+  return { P, df, porForma, porTallo, singular, vocab, formas };
+}
+// La forma natural de una palabra gujarati que salió de la cuenta del corpus (6-dic-2026, notas de Rubén en «Palabras del estudio»:
+// «છેલ્લા está así porque le acompaña દિવસો. Su forma natural es છેલ્લું»; «si va solo sería દાખલો»; «ઇન્ટરનેટનાં જોખમો = peligros de
+// internet», y con -થી ya es «mediante/por/de»). El texto trae la palabra con su caso o concordando con otra; al traductor y a la lista
+// del estudio se les da como en un diccionario. Lo validado no pasa por aquí: se queda como Rubén lo validó (ભલે, છેલ્લે o કપડાં no son
+// formas de ભલું, છેલ્લું o કપડું).
+const TERM_NOMBRE = ['ોમાંથી', 'ોમાં', 'ોથી', 'ોને', 'ોની', 'ોના', 'ોનું', 'ોનો', 'માંથી', 'માં', 'થી', 'ો'], TERM_CASO = ['માંથી', 'માં', 'થી'];
+function natural(gu, C, an) {
+  if (!C || !C.formas || /\s/.test(String(gu).trim())) return gu;
+  const existe = w => C.formas.has(w), verbo = w => !!(an && an.verbo(w));
+  let b = String(gu).trim();
+  for (const t of TERM_NOMBRE) {
+    if (!b.endsWith(t) || b.length - t.length < 3) continue;
+    const x = b.slice(0, -t.length);
+    // la base vale si existe sola, o si aparece con dos terminaciones y una no es de plural (જોખમમાં y જોખમોથી → જોખમ; વીડિયો no es «વીડિય» + ો)
+    if (existe(x) || (TERM_NOMBRE.filter(y => existe(x + y)).length >= 2 && (existe(x + 'માં') || existe(x + 'થી')))) { b = x; break; }
+  }
+  // adjetivo que concuerda (છેલ્લા, પહેલી, ખોટાં → -ું) o nombre masculino con caso (દાખલા → દાખલો), si esa forma existe en las publicaciones
+  const m = b.match(/(ાં|ા|ી)$/);
+  if (m && b.length - m[0].length >= 2 && !verbo(b)) {
+    const raiz = b.slice(0, -m[0].length);
+    if (existe(raiz + 'ું') && !verbo(raiz + 'ું')) return raiz + 'ું';
+    if (m[0] === 'ા' && existe(raiz + 'ો') && !verbo(raiz + 'ો')) return raiz + 'ો';
+  }
+  return b;
+}
+// Una expresión, sin el caso de su última palabra pero con su plural (ઇન્ટરનેટનાં જોખમોથી → ઇન્ટરનેટનાં જોખમો).
+function sinCaso(frase, C) {
+  const ws = String(frase).split(' '), u = ws[ws.length - 1], existe = w => !!(C && C.formas && C.formas.has(w));
+  for (const t of TERM_CASO) if (u.endsWith(t) && u.length - t.length >= 3) { const x = u.slice(0, -t.length); if (existe(x) || x.endsWith('ો') || TERM_NOMBRE.some(y => existe(x + y))) { ws[ws.length - 1] = x; break; } }
+  return ws.join(' ');
 }
 const EQ_PARES = 5, EQ_COB = 0.45, EQ_FUERZA = 10, EQ_COB_BAJA = 0.35, EQ_FUERZA_ALTA = 20;
+// ¿La palabra es una forma de un verbo cuyo infinitivo está en el corpus? (anima → animar; «nueve» no es de «nuevar»)
+function tieneInfinitivo(w, C) {
+  let crudo = w.replace(/(ar|er|ir|ando|iendo)(se|me|te|nos|le|les|lo|la|los|las)$/, '$1');
+  for (const s of SUF_VERBO) if (crudo.length - s.length >= 3 && crudo.endsWith(s)) { crudo = crudo.slice(0, -s.length); break; }
+  return [crudo, crudo.replace(/ie/g, 'e').replace(/ue/g, 'o'), crudo.replace(/i([^aeiou]*)$/, 'e$1')].some(t => ['ar', 'er', 'ir'].some(f => C.vocab.has(t + f) || C.vocab.has(t + f + 'se')));
+}
 function equivalente(w, C, I, an) {
   if (!C || w.length < 4 || VACIAS.has(w)) return null;
   const propias = C.porForma.get(C.singular(w));
   let S = propias, via = 'forma';
   if (!S || S.size < EQ_PARES) {
-    // forma conjugada: vale si el infinitivo existe en el corpus (anima → animar); «nueve» no es de «nuevar»
-    const crudo = (() => { let x = w.replace(/(ar|er|ir|ando|iendo)(se|me|te|nos|le|les|lo|la|los|las)$/, '$1'); for (const s of SUF_VERBO) if (x.length - s.length >= 3 && x.endsWith(s)) return x.slice(0, -s.length); return x; })();
-    const hayInf = [crudo, crudo.replace(/ie/g, 'e').replace(/ue/g, 'o'), crudo.replace(/i([^aeiou]*)$/, 'e$1')].some(t => ['ar', 'er', 'ir'].some(f => C.vocab.has(t + f) || C.vocab.has(t + f + 'se')));
+    // forma conjugada: vale si el infinitivo existe en el corpus
+    const hayInf = tieneInfinitivo(w, C);
     const S2 = hayInf ? C.porTallo.get(talloVerbo(w)) : null;
     if (S2 && S2.size >= EQ_PARES) { S = S2; via = 'tallo'; } else return null;
   }
@@ -212,8 +248,7 @@ function equivalente(w, C, I, an) {
   if (!mejor) return null;
   let forma = '', veces = 0;
   for (const [k, v] of formas) if (k.startsWith(mejor.f + '|') && v > veces) { veces = v; forma = k.slice(mejor.f.length + 1); }
-  const b = an ? an.base(forma) : forma;
-  return { gu: mejor.f[0] === 'V' ? mejor.f.slice(1) + INF_GU : ((b !== forma && I.sueltas.has(b)) ? b : forma), familia: mejor.f, ok: mejor.k, n: mejor.n };
+  return { gu: mejor.f[0] === 'V' ? mejor.f.slice(1) + INF_GU : natural(forma, C, an), familia: mejor.f, ok: mejor.k, n: mejor.n };
 }
 // Clase de cada término para una traducción:
 //  obligatorio: validado para traducir (los de siempre: «usa exactamente»).
@@ -237,7 +272,7 @@ function elegir(texto, I, an) {
       if (h.via === 'verbo?' && clase === 'preferido') clase = 'sugerido';     // dos verbos con el mismo tallo (creer, crear): no se impone ninguno
       const f = palabrasGu(e.gu).map(w => familia(w, an)).join(' ');
       const b = (clase !== 'obligatorio' && e.tipo === 'palabra' && palabrasGu(e.gu).length === 1 && an) ? an.base(limpia(String(e.gu).trim())) : '';
-      const t = { es: h.es, k: h.k, gu: (b && b !== limpia(String(e.gu).trim()) && I.sueltas.has(b)) ? b : e.gu, tipo: e.tipo, estado: e.estado, clase, n, ok, fuerte: e.tipo === 'palabra' && (clase === 'obligatorio' || (clase === 'preferido' && n >= FUERTE_PARES && r >= FUERTE)) };
+      const t = { es: h.es, k: h.k, pos: h.pos, gu: (b && b !== limpia(String(e.gu).trim()) && I.sueltas.has(b)) ? b : e.gu, tipo: e.tipo, estado: e.estado, clase, n, ok, fuerte: e.tipo === 'palabra' && (clase === 'obligatorio' || (clase === 'preferido' && n >= FUERTE_PARES && r >= FUERTE)) };
       const a = fams.get(f);
       // de una misma familia (ખોટું, ખોટા, ખોટાં) queda una sola: la de mejor clase y, si empatan, la forma de diccionario (-ું)
       const peso = x => ({ obligatorio: 3, preferido: 2, sugerido: 1, descartado: 0 })[x.clase] * 10 + (String(x.gu).endsWith('ું') ? 1 : 0);
@@ -249,12 +284,37 @@ function elegir(texto, I, an) {
   ws.forEach((w, j) => {
     if (cubierta[j] || vistas.has(w)) return; vistas.add(w);
     const q = equivalente(w, I.cor, I, an);
-    if (q && !famsDadas.has(raizDe(q.familia))) { famsDadas.add(raizDe(q.familia)); out.push({ es: (escritas.length === ws.length && escritas[j]) || w, k: 'corpus:' + w, gu: q.gu, tipo: 'palabra', estado: 'corpus', clase: 'sugerido', n: q.n, ok: q.ok, fuerte: false, corpus: true }); }
+    if (q && !famsDadas.has(raizDe(q.familia))) { famsDadas.add(raizDe(q.familia)); out.push({ es: (escritas.length === ws.length && escritas[j]) || w, k: 'corpus:' + w, pos: [j], gu: q.gu, tipo: 'palabra', estado: 'corpus', clase: 'sugerido', n: q.n, ok: q.ok, fuerte: false, corpus: true }); }
   });
   const orden = { obligatorio: 0, preferido: 1, sugerido: 2, descartado: 3 };
   out.sort((a, b) => orden[a.clase] - orden[b.clase] || (b.n ? b.ok / b.n : 0) - (a.n ? a.ok / a.n : 0) || (PRIO[b.tipo] || 0) - (PRIO[a.tipo] || 0));
   const tope = { obligatorio: 40, preferido: 40, sugerido: 40, descartado: 0 }, cuenta = {};
   return out.filter(t => (cuenta[t.clase] = (cuenta[t.clase] || 0) + 1) <= tope[t.clase]);
+}
+// ---------- El estudio de la semana (6-dic-2026) ----------
+// Rubén: la opción «Usar palabras del estudio de esta semana» en la página; el hermano escribe siempre su comentario en español y
+// Gemini solo lo pasa a gujarati con las palabras del estudio («deben pensar por ellos mismos»). estudio.js arma la lista y el párrafo.
+// Las palabras del estudio que aparecen en el texto entran con clase «estudio» y mandan sobre el resto del vocabulario para esa palabra:
+// el estudio dice «espíritu del mundo → દુનિયાનું વલણ» aunque el léxico tenga otra palabra para «espíritu». La excepción: una palabra
+// validada para traducir (obligatoria) no cede ante una pareja que salió de la cuenta automática; sí ante lo que Rubén puso a mano.
+function conEstudio(texto, terms, lista, an) {
+  if (!lista || !lista.length) return terms;
+  const Ie = indice({ entradas: lista.map((x, i) => ({ id: 'est' + i, tipo: 'palabra', es: String(x.es).replace(/[,;/]/g, ' ').replace(/ o /g, ' '), gu: x.gu, estado: 'validado', x })) });
+  const fams = gu => palabrasGu(gu).map(w => familia(w, an)).join(' ');
+  let out = terms.slice();
+  const nuevos = [];
+  for (const h of hallar(texto, Ie).sort((a, b) => b.pos.length - a.pos.length)) {
+    const e = h.entradas[0]; if (!e) continue;
+    const x = e.x, f = fams(e.gu), pisa = new Set(h.pos), encima = out.filter(t => t.pos && t.pos.some(j => pisa.has(j)));
+    if (nuevos.some(t => t.pos.some(j => pisa.has(j)))) continue;                       // ya lo cubre una expresión más larga del estudio
+    const igual = encima.find(t => fams(t.gu) === f);
+    if (igual) { igual.estudio = true; if (igual.clase !== 'obligatorio') { igual.clase = 'estudio'; igual.es = x.es; igual.gu = x.gu; } out = out.filter(t => t === igual || !encima.includes(t) || t.clase === 'obligatorio'); continue; }
+    if (x.origen !== 'Rubén' && encima.some(t => t.clase === 'obligatorio')) continue;
+    out = out.filter(t => !encima.includes(t));
+    nuevos.push({ es: x.es, k: 'estudio:' + h.k, pos: h.pos, gu: x.gu, tipo: /\s/.test(String(x.es).trim()) ? 'expresion' : 'palabra', estado: 'estudio', clase: 'estudio', estudio: true,
+      n: x.n || 0, ok: x.n || 0, fuerte: x.origen === 'Rubén' || (x.n || 0) >= 5 });
+  }
+  return nuevos.concat(out);
 }
 const lista = ts => ts.map(t => `${t.es} → ${t.gu}`).join(' · ');
 const FORMATO = [
@@ -264,12 +324,31 @@ const FORMATO = [
   '- "terminos": los sustantivos, verbos, adjetivos y expresiones importantes de esa oración (no artículos ni preposiciones sueltas).',
   '- "notas": de 2 a 5 decisiones importantes de toda la traducción: términos, cambios de estructura o de estilo.'
 ];
-function armarPromptNuevo(texto, lexico, terms, ejemplos) {
+// Lo que Gemini necesita saber del estudio: que el texto es el comentario de un hermano, el párrafo y su pregunta en los dos idiomas
+// (solo como contexto: la página nunca los muestra) y las palabras del estudio que aparecen en el comentario.
+function textoEstudio(est, terms) {
+  if (!est) return [];
+  const p = est.parrafo, voc = terms.filter(t => t.clase === 'estudio' || t.estudio);
+  return [
+    `\nESTUDIO DE «LA ATALAYA» DE ESTA SEMANA (${est.semana || est.f}).`,
+    p ? `El texto a traducir es el comentario que un hermano preparó en español para el párrafo ${p.n}. Tradúcelo tal como él lo pensó: no le agregues ideas, no le quites y no lo mejores.`
+      : 'El texto a traducir es el comentario que un hermano preparó en español para este estudio. Tradúcelo tal como él lo pensó: no le agregues ideas, no le quites y no lo mejores.',
+    p ? '- Para las mismas ideas usa las mismas palabras gujaratis del párrafo.' : '',
+    '- Oraciones cortas y sencillas, como se habla en la reunión.',
+    '- Si el comentario cita un texto bíblico, traduce lo que el hermano escribió; no completes el versículo de memoria.',
+    voc.length ? 'VOCABULARIO DEL ESTUDIO (así lo dice este estudio en gujarati; para estas palabras tiene prioridad sobre cualquier otro término): ' + lista(voc) : '',
+    p && p.q && p.q.es ? `PREGUNTA DEL PÁRRAFO ${p.n} (español): ${p.q.es}` : '',
+    p && p.q && p.q.gu ? `PREGUNTA DEL PÁRRAFO ${p.n} (gujarati): ${p.q.gu}` : '',
+    p ? `PÁRRAFO ${p.n} (español): ${p.es}` : '',
+    p ? `PÁRRAFO ${p.n} (gujarati): ${p.gu}` : ''
+  ];
+}
+function armarPromptNuevo(texto, lexico, terms, ejemplos, est) {
   const de = c => terms.filter(t => t.clase === c);
   const obl = de('obligatorio'), pre = de('preferido'), sug = de('sugerido');
   return cabecera(lexico).concat([
     obl.length ? '- Usa exactamente estos términos validados: ' + lista(obl) : ''
-  ], [
+  ], textoEstudio(est, terms), [
     pre.length ? '\nVOCABULARIO DE LA CONGREGACIÓN (validado y confirmado en las publicaciones). Para estas palabras usa este vocabulario, con la terminación que pida la gramática. Cámbialo solo si en esa oración la palabra española tiene claramente otro sentido:\n' + lista(pre) : ''
   ], ESTILO, [
     sug.length ? '\nTÉRMINOS SUGERIDOS (así suelen decirlo las publicaciones o nuestro léxico; úsalos si encajan con el sentido): ' + lista(sug) : '',
@@ -298,14 +377,15 @@ function unir(oraciones) {
 // los dice de otra forma, y eso no es un error. Solo las palabras (sustantivos, verbos, adjetivos) pueden quedar «distinto».
 function comparar(terms, oraciones, I, an) {
   const T = mirar(oraciones.map(o => o.gu).join(' '), an), porK = new Map();
-  for (const t of terms) if (t.clase === 'obligatorio' || t.clase === 'preferido') { if (!porK.has(t.k)) porK.set(t.k, []); porK.get(t.k).push(t); }
+  for (const t of terms) if (t.clase === 'obligatorio' || t.clase === 'preferido' || t.clase === 'estudio') { if (!porK.has(t.k)) porK.set(t.k, []); porK.get(t.k).push(t); }
   const filas = [];
   for (const [k, ts] of porK) {
     const bien = ts.find(t => usa(t.gu, T, an));
     let usado = '', donde = -1;
-    if (!bien) for (const o of oraciones) { const x = o.terminos.find(x => hallar(x.es, I).some(h => h.k === k)); if (x) { usado = x.gu; donde = o.i; break; } }
-    if (!bien && !ts.some(t => t.tipo === 'palabra')) continue;
-    filas.push({ es: ts[0].es, k, esperado: ts.map(t => t.gu), clase: ts.some(t => t.clase === 'obligatorio') ? 'obligatorio' : 'preferido', fuerte: ts.some(t => t.fuerte),
+    const mismo = x => k.startsWith('estudio:') ? llave(x.es).includes(k.slice(8)) || k.slice(8).includes(llave(x.es)) && llave(x.es).length > 3 : hallar(x.es, I).some(h => h.k === k);
+    if (!bien) for (const o of oraciones) { const x = o.terminos.find(mismo); if (x) { usado = x.gu; donde = o.i; break; } }
+    if (!bien && !ts.some(t => t.tipo === 'palabra' || t.clase === 'estudio')) continue;
+    filas.push({ es: ts[0].es, k, esperado: ts.map(t => t.gu), clase: ts.some(t => t.clase === 'obligatorio') ? 'obligatorio' : (ts.some(t => t.clase === 'estudio') ? 'estudio' : 'preferido'), fuerte: ts.some(t => t.fuerte),
       estado: bien ? 'bien' : 'distinto', usado, oracion: donde });
   }
   return filas;
@@ -320,13 +400,17 @@ function armarCorreccion(oraciones, cambios) {
     '', 'Devuelve SOLO un objeto JSON con la misma forma y TODAS las oraciones en el mismo orden: {"oraciones": [...], "no_cambiado": [{"es": "palabra", "por_que": "explicación breve en español"}]}'
   ].join('\n');
 }
-async function traducirNuevo({ texto, D, generarConModelos, modelo, modelos, modelosCorreccion }) {
+// El índice del léxico con lo que dice el corpus (se arma una vez y se rehace cuando cambia el léxico: D.idx2 = null).
+function preparar(D) {
   if (!D.idx2) D.idx2 = indice(D.lexico);
   if (!D.idx2.est) { D.idx2.est = estadisticas(D.idx2, D.corpus, D.an); D.idx2.cor = indiceCorpus(D.corpus, D.an); }
-  const I = D.idx2, terms = elegir(texto, I, D.an);
+  return D.idx2;
+}
+async function traducirNuevo({ texto, D, generarConModelos, modelo, modelos, modelosCorreccion, estudio }) {
+  const I = preparar(D), terms = conEstudio(texto, elegir(texto, I, D.an), estudio && estudio.terminos, D.an);
   const ejemplos = D.mem.buscar(texto, { lado: 'es', k: 6, soloCorpus: true });
   const pedir = (prompt, lista) => generarConModelos({ contents: [{ role: 'user', parts: [{ text: prompt }] }], config: { responseMimeType: 'application/json' } }, lista);
-  const r = await pedir(armarPromptNuevo(texto, D.lexico, terms, ejemplos), modelo ? [modelo] : modelos);
+  const r = await pedir(armarPromptNuevo(texto, D.lexico, terms, ejemplos, estudio), modelo ? [modelo] : modelos);
   const j = leerJson(r.text);
   let oraciones = limpiarOraciones(j.oraciones);
   if (!oraciones.length && j.traduccion) oraciones = [{ p: 1, es: texto, gu: String(j.traduccion), terminos: [], i: 0 }];
@@ -354,11 +438,13 @@ async function traducirNuevo({ texto, D, generarConModelos, modelo, modelos, mod
   const traduccion = unir(oraciones);
   return { traduccion, notas: Array.isArray(j.notas) ? j.notas : [], terminos: terms.map(t => ({ es: t.es, gu: t.gu, tipo: t.tipo, estado: t.estado, clase: t.clase, n: t.n, ok: t.ok })),
     oraciones: oraciones.map(o => ({ p: o.p, es: o.es, gu: o.gu })), lexico: lexico.map(f => ({ es: f.es, esperado: f.esperado, clase: f.clase, estado: f.estado, usado: f.usado, por_que: f.por_que || '' })),
-    ejemplos, revision: D.rev.revisar(traduccion), modelo: r.modeloUsado || '', modelo_correccion: modeloCorreccion, modo: 'nuevo' };
+    ejemplos, revision: D.rev.revisar(traduccion), modelo: r.modeloUsado || '', modelo_correccion: modeloCorreccion, modo: 'nuevo',
+    // del estudio solo sale qué semana y qué párrafo se usó: el texto del párrafo se queda en el servidor
+    estudio: estudio ? { f: estudio.f, semana: estudio.semana, parrafo: estudio.parrafo ? estudio.parrafo.n : null, elegido: !!estudio.elegido } : null };
 }
-async function traducir({ texto, D, generarConModelos, modelo, modelos, modo, modelosCorreccion }) {
+async function traducir({ texto, D, generarConModelos, modelo, modelos, modo, modelosCorreccion, estudio }) {
   texto = String(texto || '').trim().slice(0, 4000);
-  if (modo === 'nuevo') return traducirNuevo({ texto, D, generarConModelos, modelo, modelos, modelosCorreccion });
+  if (modo === 'nuevo') return traducirNuevo({ texto, D, generarConModelos, modelo, modelos, modelosCorreccion, estudio });
   if (!D.idxEs) D.idxEs = indiceEs(D.lexico);
   const terms = terminos(texto, D.idxEs);
   const ejemplos = D.mem.buscar(texto, { lado: 'es', k: 6, soloCorpus: true });
@@ -369,4 +455,4 @@ async function traducir({ texto, D, generarConModelos, modelo, modelos, modo, mo
   const revision = D.rev.revisar(j.traduccion || '');
   return { traduccion: j.traduccion || '', notas: Array.isArray(j.notas) ? j.notas : [], terminos: terms, ejemplos, revision, modelo: r.modeloUsado || '', modo: 'anterior' };
 }
-module.exports = { traducir, indiceEs, terminos, armarPrompt, nuevo: { indice, hallar, elegir, estadisticas, indiceCorpus, equivalente, armarPrompt: armarPromptNuevo, comparar, armarCorreccion, familia, usa, mirar, talloVerbo, llave, limpiarOraciones, unir } };
+module.exports = { traducir, indiceEs, terminos, armarPrompt, nuevo: { indice, hallar, elegir, estadisticas, indiceCorpus, equivalente, armarPrompt: armarPromptNuevo, comparar, armarCorreccion, familia, usa, mirar, talloVerbo, llave, limpiarOraciones, unir, palabrasGu, vacias: VACIAS, tieneInfinitivo, preparar, conEstudio, natural, sinCaso } };

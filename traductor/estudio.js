@@ -7,7 +7,9 @@
 // Datos: DATA_DIR/estudios.json (lo arma scripts\estudios.py desde el corpus alineado; texto de las publicaciones: solo en el volumen).
 //   { estudios: [{ f, semana, desde, hasta, parrafos: [{ n, q: {es, gu}, es, gu }], cambios? }] }
 //   «cambios» ({ quitar, poner }) es lo que Rubén ya corrigió antes de subir el archivo; vale mientras no haya cambios hechos en la página.
-// DATA_DIR/estudios_cambios.json: lo que Rubén corrige en la lista de palabras de un estudio ({ "<f>": { quitar: [es], poner: [{es, gu}] } }).
+// DATA_DIR/estudios_cambios.json: lo que Rubén corrige en la lista de palabras de un estudio ({ "<f>": { quitar: [es], poner: [{es, gu}], notas: { "<español sin tildes>": "tip" } } }).
+// Las notas (7-dic-2026) son los tips de Rubén sobre una palabra («También en algunos contextos significa “deseo”»): se ven junto a la
+// palabra en la pestaña Léxico y le llegan a Gemini cuando esa palabra está en el comentario.
 // La lista de palabras se calcula aquí, con el léxico de ese momento y las oraciones del estudio que ya están en la memoria (pares con f).
 const T = require('./traductor.js').nuevo;
 
@@ -139,8 +141,9 @@ const cambiosDe = (estudio, cambios) => (cambios || {})[estudio.f] || estudio.ca
 function lista(estudio, D, cambios) {
   const I = T.preparar(D), c = cambiosDe(estudio, cambios), quitar = new Set((c.quitar || []).map(T.llave)), puestos = new Set((c.poner || []).map(x => T.llave(x.es)));
   if (!estudio._lista || estudio._idx !== I) { estudio._lista = calcular(estudio, D, I); estudio._idx = I; }
+  const notas = c.notas || {}, conNota = x => { const n = notas[T.llave(x.es)]; return n ? Object.assign({}, x, { nota: String(n) }) : x; };
   return (c.poner || []).map(x => ({ es: x.es, gu: x.gu, n: 0, origen: 'Rubén' }))
-    .concat(estudio._lista.filter(x => !quitar.has(T.llave(x.es)) && !puestos.has(T.llave(x.es))));
+    .concat(estudio._lista.filter(x => !quitar.has(T.llave(x.es)) && !puestos.has(T.llave(x.es)))).map(conNota);
 }
 // El párrafo que más se parece a un texto (cuando el hermano no dice de cuál es su comentario).
 function parecido(estudio, texto) {

@@ -308,11 +308,11 @@ function conEstudio(texto, terms, lista, an) {
     const x = e.x, f = fams(e.gu), pisa = new Set(h.pos), encima = out.filter(t => t.pos && t.pos.some(j => pisa.has(j)));
     if (nuevos.some(t => t.pos.some(j => pisa.has(j)))) continue;                       // ya lo cubre una expresión más larga del estudio
     const igual = encima.find(t => fams(t.gu) === f);
-    if (igual) { igual.estudio = true; if (igual.clase !== 'obligatorio') { igual.clase = 'estudio'; igual.es = x.es; igual.gu = x.gu; } out = out.filter(t => t === igual || !encima.includes(t) || t.clase === 'obligatorio'); continue; }
+    if (igual) { igual.estudio = true; igual.nota = x.nota || ''; if (igual.clase !== 'obligatorio') { igual.clase = 'estudio'; igual.es = x.es; igual.gu = x.gu; } out = out.filter(t => t === igual || !encima.includes(t) || t.clase === 'obligatorio'); continue; }
     if (x.origen !== 'Rubén' && encima.some(t => t.clase === 'obligatorio')) continue;
     out = out.filter(t => !encima.includes(t));
     nuevos.push({ es: x.es, k: 'estudio:' + h.k, pos: h.pos, gu: x.gu, tipo: /\s/.test(String(x.es).trim()) ? 'expresion' : 'palabra', estado: 'estudio', clase: 'estudio', estudio: true,
-      n: x.n || 0, ok: x.n || 0, fuerte: x.origen === 'Rubén' || (x.n || 0) >= 5 });
+      n: x.n || 0, ok: x.n || 0, fuerte: x.origen === 'Rubén' || (x.n || 0) >= 5, nota: x.nota || '' });
   }
   return nuevos.concat(out);
 }
@@ -337,6 +337,8 @@ function textoEstudio(est, terms, mejora) {
     '- Oraciones cortas y sencillas, como se habla en la reunión.',
     '- Si el comentario cita un texto bíblico, traduce lo que el hermano escribió; no completes el versículo de memoria.',
     voc.length ? 'VOCABULARIO DEL ESTUDIO (así lo dice este estudio en gujarati; para estas palabras tiene prioridad sobre cualquier otro término): ' + lista(voc) : '',
+    // los tips de Rubén sobre esas palabras (7-dic-2026): matices que ayudan a decidir («“Primero” con énfasis de que es “el primero”»)
+    voc.some(t => t.nota) ? 'NOTAS DEL REVISOR SOBRE ESE VOCABULARIO (tenlas en cuenta al usarlo):\n' + voc.filter(t => t.nota).map(t => `  · ${t.es} → ${t.gu}: ${t.nota}`).join('\n') : '',
     p && p.q && p.q.es ? `PREGUNTA DEL PÁRRAFO ${p.n} (español): ${p.q.es}` : '',
     p && p.q && p.q.gu ? `PREGUNTA DEL PÁRRAFO ${p.n} (gujarati): ${p.q.gu}` : '',
     p ? `PÁRRAFO ${p.n} (español): ${p.es}` : '',

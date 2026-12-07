@@ -172,7 +172,7 @@ module.exports = function (app, { generarConModelos }) {
     const i = EST.indexOf(e), c = Estudio.cambiosDe(e, EST_C), corto = x => x ? { f: x.f, semana: x.semana } : null;
     res.json(Object.assign({
       hay: true, f: e.f, semana: e.semana || '', actual: e === hoyE, parrafos: e.parrafos.map(p => p.n),
-      terminos: Estudio.lista(e, D, EST_C).filter(cortas).map(x => ({ es: x.es, gu: x.gu, origen: x.origen, n: x.n }))
+      terminos: Estudio.lista(e, D, EST_C).filter(cortas).map(x => ({ es: x.es, gu: x.gu, origen: x.origen, n: x.n, nota: x.nota || undefined }))
     }, admin ? { quitados: c.quitar || [], anterior: corto(EST[i - 1]), siguiente: corto(EST[i + 1]) } : {}));
   });
   app.post('/api/estudio', acceso(true), listo, (req, res) => {
@@ -182,9 +182,14 @@ module.exports = function (app, { generarConModelos }) {
     if (!k || es.length > 60 || es.split(' ').length > 4) return res.status(400).json({ error: 'Escribe la palabra o expresión en español (hasta 4 palabras).' });
     // se parte de lo que ya hay en la página o, la primera vez, de los cambios que vinieron en estudios.json
     const antes = JSON.stringify(EST_C[e.f] || null), c = JSON.parse(JSON.stringify(Estudio.cambiosDe(e, EST_C))), igual = x => Traductor.nuevo.llave(x) === k;
-    c.quitar = (c.quitar || []).filter(x => !igual(x)); c.poner = c.poner || [];
-    const puesto = c.poner.some(x => igual(x.es));
-    if (b.accion === 'poner') {
+    // «nota»: el tip de Rubén sobre esa palabra (vacío lo borra). No cambia la lista: solo acompaña a la palabra.
+    const nota = limpiar(b.nota).slice(0, 200), ponerNota = () => { c.notas = c.notas || {}; if (nota) c.notas[k] = nota; else delete c.notas[k]; if (!Object.keys(c.notas).length) delete c.notas; };
+    if (b.accion === 'nota') ponerNota();
+    else { c.quitar = (c.quitar || []).filter(x => !igual(x)); c.poner = c.poner || []; }
+    const puesto = (c.poner || []).some(x => igual(x.es));
+    if (b.accion === 'nota') { /* ya está */ }
+    else if (b.accion === 'poner') {
+      if (b.nota !== undefined) ponerNota();
       if (!gu || gu.length > 60 || !soloGu(gu) || palabrasGu(gu) > 4) return res.status(400).json({ error: 'Escribe cómo se dice en gujarati (hasta 4 palabras).' });
       c.poner = c.poner.filter(x => !igual(x.es)); c.poner.unshift({ es, gu, fecha: new Date().toISOString().slice(0, 10) });
       if (c.poner.length > 200) return res.status(400).json({ error: 'La lista de este estudio ya está llena.' });

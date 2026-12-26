@@ -223,7 +223,7 @@ module.exports = function (app, { generarConModelos }) {
     // «borrador» (6-dic-2026, idea de Rubén): el gujarati que el hermano ya tiene (de Gemini en su celular u otro traductor). Con él, en vez
     // de traducir desde cero se mejora esa traducción y se explica cada cambio. Solo existe en el modo nuevo.
     const borrador = String((req.body || {}).borrador || '').trim();
-    const pm = String((req.body || {}).modo || ''), modo = borrador ? 'nuevo' : ((pm === 'nuevo' || pm === 'anterior') ? pm : MODO_TRADUCTOR);
+    const pm = String((req.body || {}).modo || ''), modo = borrador ? 'nuevo' : ((pm === 'nuevo' || pm === 'anterior' || pm === 'v3') ? pm : MODO_TRADUCTOR);
     const pc = String((req.body || {}).correccion || ''), modelosCorreccion = MODELOS_PRUEBA.has(pc) ? [pc] : MODELOS_CORRECCION;
     if (!texto.trim()) return res.status(400).json({ error: 'Falta el texto.' });
     const admin = esAdmin(req), u = req.usuario.u, lim = limiteDe(req);
@@ -235,9 +235,11 @@ module.exports = function (app, { generarConModelos }) {
     try {
       // «estudio: true» (y, si el hermano lo sabe, «parrafo: N»): el traductor recibe el párrafo, su pregunta y las palabras del estudio.
       // Solo el administrador puede pedir el estudio de otra semana («estudio_f»), para probar el que viene.
-      const cuerpo = req.body || {}, eSem = (cuerpo.estudio && modo === 'nuevo') ? ((admin && cuerpo.estudio_f && EST.find(x => x.f === String(cuerpo.estudio_f))) || estudioDeHoy()) : null;
+      const cuerpo = req.body || {}, eSem = (cuerpo.estudio && modo !== 'anterior') ? ((admin && cuerpo.estudio_f && EST.find(x => x.f === String(cuerpo.estudio_f))) || estudioDeHoy()) : null;
       const estudio = eSem ? Estudio.contexto(eSem, D, EST_C, texto, cuerpo.parrafo) : null;
-      const r = await Traductor.traducir({ texto, D, generarConModelos, modelo, modelos: modo === 'nuevo' ? MODELOS_NUEVO : MODELOS_TRADUCTOR, modo, modelosCorreccion, estudio, borrador });
+      // «v3» (26-dic-2026): modo de comparación de la revisión de Fable. Recibe quién habla y para qué es; no cambia nada para quien no lo pide.
+      const opciones = { quien: String(cuerpo.quien || ''), para: String(cuerpo.para || ''), ejemplos: cuerpo.ejemplos === true, reparar: cuerpo.reparar !== false };
+      const r = await Traductor.traducir({ texto, D, generarConModelos, modelo, modelos: modo === 'anterior' ? MODELOS_TRADUCTOR : MODELOS_NUEVO, modo, modelosCorreccion, estudio, borrador, opciones });
       const ms = Date.now() - t0;
       if (admin) return res.json(Object.assign(r, { ms }));
       res.json({
@@ -245,7 +247,7 @@ module.exports = function (app, { generarConModelos }) {
         terminos: r.terminos.filter(t => palabrasGu(t.gu) <= 4).map(t => ({ es: t.es, gu: t.gu, estado: t.estado, tipo: t.tipo, clase: t.clase })),
         // modo nuevo: la traducción por oraciones (el texto del propio usuario) y la comparación con el léxico (palabras sueltas)
         oraciones: r.oraciones, lexico: r.lexico, modo: r.modo, modelo_correccion: r.modelo_correccion, estudio: r.estudio || null, mejora: r.mejora || null,
-        revision: sinEjemplos(r.revision), restantes: restantes(req), modelo: r.modelo, ms
+        revision: sinEjemplos(r.revision), restantes: restantes(req), modelo: r.modelo, ms, v3: r.v3 || undefined
       });
     } catch (e) {
       if (lim !== null) sumar(u, -1);

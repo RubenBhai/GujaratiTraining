@@ -476,8 +476,11 @@ async function traducirNuevo({ texto, D, generarConModelos, modelo, modelos, mod
     // del estudio solo sale qué semana y qué párrafo se usó: el texto del párrafo se queda en el servidor
     estudio: estudio ? { f: estudio.f, semana: estudio.semana, parrafo: estudio.parrafo ? estudio.parrafo.n : null, elegido: !!estudio.elegido } : null };
 }
-async function traducir({ texto, D, generarConModelos, modelo, modelos, modo, modelosCorreccion, estudio, borrador }) {
+async function traducir({ texto, D, generarConModelos, modelo, modelos, modo, modelosCorreccion, estudio, borrador, opciones }) {
   texto = String(texto || '').trim().slice(0, 4000); borrador = String(borrador || '').trim().slice(0, 4000);
+  // «v3» (26-dic-2026, revisión de Fable): modo de comparación; solo corre si la petición lo pide. Ver v3.js.
+  if (modo === 'v3' && !borrador) return require('./v3').traducir({ texto, D, generarConModelos, modelo, modelos, modelosCorreccion, estudio, opciones, N: module.exports.nuevo });
+  if (modo === 'v3') modo = 'nuevo';
   if (modo === 'nuevo') return traducirNuevo({ texto, D, generarConModelos, modelo, modelos, modelosCorreccion, estudio, borrador });
   if (!D.idxEs) D.idxEs = indiceEs(D.lexico);
   const terms = terminos(texto, D.idxEs);
@@ -489,4 +492,4 @@ async function traducir({ texto, D, generarConModelos, modelo, modelos, modo, mo
   const revision = D.rev.revisar(j.traduccion || '');
   return { traduccion: j.traduccion || '', notas: Array.isArray(j.notas) ? j.notas : [], terminos: terms, ejemplos, revision, modelo: r.modeloUsado || '', modo: 'anterior' };
 }
-module.exports = { traducir, indiceEs, terminos, armarPrompt, nuevo: { indice, hallar, elegir, estadisticas, indiceCorpus, equivalente, armarPrompt: armarPromptNuevo, comparar, armarCorreccion, familia, usa, mirar, talloVerbo, llave, limpiarOraciones, unir, palabrasGu, vacias: VACIAS, tieneInfinitivo, preparar, conEstudio, natural, sinCaso } };
+module.exports = { traducir, indiceEs, terminos, armarPrompt, nuevo: { indice, hallar, elegir, estadisticas, indiceCorpus, equivalente, armarPrompt: armarPromptNuevo, comparar, armarCorreccion, familia, usa, mirar, talloVerbo, llave, limpiarOraciones, unir, palabrasGu, vacias: VACIAS, tieneInfinitivo, preparar, conEstudio, natural, sinCaso, textoEstudio, leerJson } };

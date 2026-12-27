@@ -1,6 +1,6 @@
 {
 "generado": "2026-12-26",
-"version": "3.2",
+"version": "3.4",
 "nota": "Vocabulario para el modo de comparación v3. Solo palabras y expresiones, nunca oraciones.",
 "nuestro": [
 {
@@ -737,10 +737,28 @@
 "nota": "al saludar"
 },
 {
-"es": "la humanidad, los seres humanos",
-"patron": "\\b(la humanidad|seres humanos)\\b",
+"es": "la humanidad",
+"patron": "\\bla humanidad\\b",
+"gu": "બધા માણસો",
+"nota": ""
+},
+{
+"es": "los seres humanos",
+"patron": "\\bseres humanos\\b",
 "gu": "માણસો",
-"nota": "también બધા માણસો"
+"nota": ""
+},
+{
+"es": "conferencia (discurso)",
+"patron": "\\bconferencias?\\b",
+"gu": "પ્રવચન",
+"nota": ""
+},
+{
+"es": "investigación, investigar",
+"patron": "\\binvestig\\w+",
+"gu": "સંશોધન",
+"nota": "investigar: સંશોધન કરવું"
 }
 ],
 "seguro": [
@@ -1774,6 +1792,102 @@
 "gu": "લીઆ",
 "k": 13,
 "n": 14
+},
+{
+"es": "corinto",
+"gu": "કોરીંથ",
+"k": 0,
+"n": 0
+},
+{
+"es": "jerusalen",
+"gu": "યરૂશાલેમ",
+"k": 0,
+"n": 0
+},
+{
+"es": "belen",
+"gu": "બેથલેહેમ",
+"k": 0,
+"n": 0
+},
+{
+"es": "nazaret",
+"gu": "નાઝરેથ",
+"k": 0,
+"n": 0
+},
+{
+"es": "israel",
+"gu": "ઇઝરાયેલ",
+"k": 0,
+"n": 0
+},
+{
+"es": "juda",
+"gu": "યહૂદા",
+"k": 0,
+"n": 0
+},
+{
+"es": "roma",
+"gu": "રોમ",
+"k": 0,
+"n": 0
+},
+{
+"es": "efeso",
+"gu": "એફેસસ",
+"k": 0,
+"n": 0
+},
+{
+"es": "filipos",
+"gu": "ફિલિપી",
+"k": 0,
+"n": 0
+},
+{
+"es": "tesalonica",
+"gu": "થેસ્સાલોનિકા",
+"k": 0,
+"n": 0
+},
+{
+"es": "galilea",
+"gu": "ગાલીલ",
+"k": 0,
+"n": 0
+},
+{
+"es": "jordan",
+"gu": "યર્દન",
+"k": 0,
+"n": 0
+},
+{
+"es": "sinai",
+"gu": "સિનાઈ",
+"k": 0,
+"n": 0
+},
+{
+"es": "eden",
+"gu": "એદન",
+"k": 0,
+"n": 0
+},
+{
+"es": "samaria",
+"gu": "સમરૂન",
+"k": 0,
+"n": 0
+},
+{
+"es": "antioquia",
+"gu": "અંત્યોખ",
+"k": 0,
+"n": 0
 }
 ],
 "no_usamos": [
@@ -1855,7 +1969,8 @@
 "veces_mal": 0,
 "veces_bien": 120,
 "como": "directo",
-"forma": "patron"
+"forma": "patron",
+"ver": "હંમેશા"
 },
 {
 "mal": "માગ(?=[ુોેીવતશ્ય])",
@@ -1863,7 +1978,9 @@
 "veces_mal": 2,
 "veces_bien": 277,
 "como": "directo",
-"forma": "patron"
+"forma": "patron",
+"ver": "માગવું",
+"ver_bien": "માંગવું"
 },
 {
 "mal": "પુનરુત્થાન",
@@ -2023,7 +2140,8 @@
 "veces_mal": 1,
 "veces_bien": 139,
 "como": "aviso",
-"forma": "nombre"
+"forma": "nombre",
+"ver": "અપૂર્ણ"
 },
 {
 "mal": "સ્ટડી",
@@ -2079,7 +2197,8 @@
 "veces_mal": 10,
 "veces_bien": 457,
 "como": "directo",
-"forma": "nombre"
+"forma": "nombre",
+"ver": "કેટલાક"
 },
 {
 "mal": "પાદટીપ",
@@ -2145,11 +2264,12 @@
 "veces_mal": 0,
 "veces_bien": 266,
 "como": "aviso",
-"forma": "fija"
+"forma": "fija",
+"ver": "આત્મિક"
 },
 {
 "mal": "માનવજાત",
-"bien": "માણસો",
+"bien": "બધા માણસો",
 "veces_mal": 0,
 "veces_bien": 442,
 "como": "aviso",
@@ -2162,6 +2282,62 @@
 "veces_bien": 45,
 "como": "aviso",
 "forma": "fija"
+},
+{
+"mal": "પાડોશી",
+"bien": "પડોશી",
+"veces_mal": 0,
+"veces_bien": 7,
+"como": "directo",
+"forma": "patron",
+"nota": "ortografía"
+},
+{
+"mal": "ભાષણ",
+"bien": "પ્રવચન",
+"veces_mal": 1,
+"veces_bien": 6,
+"como": "directo",
+"forma": "nombre",
+"nota": "el discurso de la reunión o de la asamblea"
+},
+{
+"mal": "વ્હાલ",
+"bien": "વહાલ",
+"veces_mal": 0,
+"veces_bien": 63,
+"como": "directo",
+"forma": "patron",
+"nota": "ortografía"
+},
+{
+"mal": "રિસર્ચ",
+"bien": "સંશોધન",
+"veces_mal": 0,
+"veces_bien": 13,
+"como": "directo",
+"forma": "nombre"
+},
+{
+"mal": "ઈશુ",
+"bien": "ઈસુ",
+"como": "directo",
+"forma": "nombre",
+"nota": "ortografía"
+},
+{
+"mal": "મુસા",
+"bien": "મૂસા",
+"como": "directo",
+"forma": "nombre",
+"nota": "ortografía"
+},
+{
+"mal": "યહોવાહ",
+"bien": "યહોવા",
+"como": "directo",
+"forma": "nombre",
+"nota": "ortografía"
 }
 ],
 "formas": {
@@ -12673,16 +12849,19 @@
 "સાથે": "ી",
 "વિશે": "ા",
 "પર": "ા",
+"નીચે": "ી",
 "પાસે": "ી",
 "પાસેથી": "ી",
 "લીધે": "ા",
 "દ્વારા": "ા",
 "બદલે": "ા",
+"આગળ": "ી",
 "પાછળ": "ી",
 "સુધી": "ા",
 "જેમ": "ી",
 "સામે": "ી",
 "વચ્ચે": "ી",
+"વિરુદ્ધ": "ી",
 "નજીક": "ી"
 },
 "neutro": [

@@ -10,7 +10,7 @@
 // ponga TRADUCTOR_LIMITE_PUBLICO (por persona, según la IP). TRADUCTOR_ABIERTO=0 vuelve a pedir cuenta.
 // Si no se pone TRADUCTOR_ADMINS, toda cuenta de USUARIOS_JSON entra como administrador (igual que antes del 30-nov).
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), express = require('express');
-const Analizador = require('./analizador'), Memoria = require('./memoria'), Revisor = require('./revisor'), Traductor = require('./traductor'), Estudio = require('./estudio');
+const Analizador = require('./analizador'), Memoria = require('./memoria'), Revisor = require('./revisor'), Traductor = require('./traductor'), Estudio = require('./estudio'), V3 = require('./v3');
 const ARCHIVOS = ['morfologia.json', 'lexico.json', 'memoria.json'];
 // estudios.json (6-dic-2026): el estudio de cada semana, por párrafos. Es opcional: sin él, el traductor trabaja igual y la opción no aparece.
 const OPCIONALES = ['estudios.json'];
@@ -24,7 +24,7 @@ module.exports = function (app, { generarConModelos }) {
       const morf = leer('morfologia.json'), lexico = leer('lexico.json'), memoria = leer('memoria.json');
       const an = Analizador.crear(morf, lexico), mem = Memoria.crear(memoria);
       // corpus (6-dic-2026): los pares de las publicaciones, sin las frases de SQL; el traductor cuenta en ellos cómo se dice cada palabra
-      D = { morf, lexico, an, mem, rev: Revisor.crear({ lexico, analizador: an, memoria: mem }), corpus: memoria.filter(p => p.f !== 'sql') };
+      D = { morf, lexico, an, mem, rev: Revisor.crear({ lexico, analizador: an, memoria: mem, libros: V3.LIBROS }), corpus: memoria.filter(p => p.f !== 'sql') };
       error = null;
       console.log(`Traductor: datos cargados (${lexico.entradas.length} entradas, ${memoria.length} pares).`);
     } catch (e) { D = null; error = e.code === 'ENOENT' ? 'Faltan los archivos de datos en ' + DIR : e.message; console.log('Traductor sin datos: ' + error); }
@@ -129,6 +129,8 @@ module.exports = function (app, { generarConModelos }) {
     restantes: restantes(req), limite: limiteDe(req), mias: esPublico(req) ? 0 : Object.keys(misPalabras(req.usuario.u)).length, abierto: ABIERTO
   }));
 
+  // Quién habla y para qué es (26-dic-2026): los dos botones de la página. Lo que no esté en la lista vale como «sin decir».
+  const QUIENES = ['hermano', 'hermana'], PARAQUE = ['reunion', 'predicacion', 'mensaje'], elegido = (v, l) => l.includes(String(v || '')) ? String(v) : '';
   app.post('/api/analizar', acceso(), listo, (req, res) => {
     const texto = String((req.body || {}).texto || '').slice(0, 50000);
     if (!texto.trim()) return res.status(400).json({ error: 'Falta el texto.' });
@@ -139,6 +141,8 @@ module.exports = function (app, { generarConModelos }) {
     const texto = String((req.body || {}).texto || '').slice(0, 20000);
     if (!texto.trim()) return res.status(400).json({ error: 'Falta el texto.' });
     const r = D.rev.revisar(texto);
+    // 26-dic-2026: además, el repaso del traductor (palabras que nuestras publicaciones no usan, ortografía, concordancia)
+    r.observaciones = V3.revisar(texto, D, Traductor.nuevo, { quien: elegido((req.body || {}).quien, QUIENES) }).filter(o => !r.observaciones.some(x => x.encontrado === o.encontrado)).concat(r.observaciones);
     if (esAdmin(req)) return res.json(r);
     const m = esPublico(req) ? {} : misPalabras(req.usuario.u);
     res.json(Object.assign(sinEjemplos(r), { nuevas: r.nuevas.filter(k => !m[k]) }));
@@ -213,7 +217,10 @@ module.exports = function (app, { generarConModelos }) {
   // demore un poquito a tener un dolor de cabeza que nos complique la programación» (8,6 s de promedio contra 1,1 s). El anterior sigue
   // disponible con «modo: anterior» en el cuerpo o TRADUCTOR_MODO=anterior, por si hay que volver; se quita en el próximo cambio.
   // El modo nuevo usa su propia lista de modelos y hace la corrección de vocabulario con el más rápido.
-  const MODO_TRADUCTOR = process.env.TRADUCTOR_MODO === 'anterior' ? 'anterior' : 'nuevo';
+  // «v3» (26-dic-2026, revisión de Fable; medido contra «nuevo»: 93 de 93 puntos de control contra 59, y ninguna oración dañada por su repaso).
+  // Para volver atrás: TRADUCTOR_MODO=nuevo en Railway, o cambiar aquí el modo de todos.
+  const MODOS = ['v3', 'nuevo', 'anterior'], MODO_DE_TODOS = 'nuevo';
+  const MODO_TRADUCTOR = MODOS.includes(process.env.TRADUCTOR_MODO) ? process.env.TRADUCTOR_MODO : MODO_DE_TODOS;
   const lista = (v, d) => (v || d).split(',').map(m => m.trim()).filter(Boolean);
   const MODELOS_NUEVO = lista(process.env.TRADUCTOR_MODELOS_NUEVO, 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-2.5-flash');
   const MODELOS_CORRECCION = lista(process.env.TRADUCTOR_MODELOS_CORRECCION, 'gemini-3.5-flash-lite,gemini-3.6-flash');
@@ -223,7 +230,7 @@ module.exports = function (app, { generarConModelos }) {
     // «borrador» (6-dic-2026, idea de Rubén): el gujarati que el hermano ya tiene (de Gemini en su celular u otro traductor). Con él, en vez
     // de traducir desde cero se mejora esa traducción y se explica cada cambio. Solo existe en el modo nuevo.
     const borrador = String((req.body || {}).borrador || '').trim();
-    const pm = String((req.body || {}).modo || ''), modo = borrador ? 'nuevo' : ((pm === 'nuevo' || pm === 'anterior' || pm === 'v3') ? pm : MODO_TRADUCTOR);
+    const pm = String((req.body || {}).modo || ''), m0 = MODOS.includes(pm) ? pm : MODO_TRADUCTOR, modo = borrador && m0 === 'anterior' ? 'nuevo' : m0;
     const pc = String((req.body || {}).correccion || ''), modelosCorreccion = MODELOS_PRUEBA.has(pc) ? [pc] : MODELOS_CORRECCION;
     if (!texto.trim()) return res.status(400).json({ error: 'Falta el texto.' });
     const admin = esAdmin(req), u = req.usuario.u, lim = limiteDe(req);
@@ -237,8 +244,8 @@ module.exports = function (app, { generarConModelos }) {
       // Solo el administrador puede pedir el estudio de otra semana («estudio_f»), para probar el que viene.
       const cuerpo = req.body || {}, eSem = (cuerpo.estudio && modo !== 'anterior') ? ((admin && cuerpo.estudio_f && EST.find(x => x.f === String(cuerpo.estudio_f))) || estudioDeHoy()) : null;
       const estudio = eSem ? Estudio.contexto(eSem, D, EST_C, texto, cuerpo.parrafo) : null;
-      // «v3» (26-dic-2026): modo de comparación de la revisión de Fable. Recibe quién habla y para qué es; no cambia nada para quien no lo pide.
-      const opciones = { quien: String(cuerpo.quien || ''), para: String(cuerpo.para || ''), ejemplos: cuerpo.ejemplos === true, reparar: cuerpo.reparar !== false, pensar: String(cuerpo.pensar || '') };
+      // «v3» (26-dic-2026) recibe quién habla y para qué es; los otros modos no lo usan.
+      const opciones = { quien: elegido(cuerpo.quien, QUIENES), para: elegido(cuerpo.para, PARAQUE), ejemplos: cuerpo.ejemplos === true, reparar: cuerpo.reparar !== false, pensar: String(cuerpo.pensar || '') };
       const r = await Traductor.traducir({ texto, D, generarConModelos, modelo, modelos: modo === 'anterior' ? MODELOS_TRADUCTOR : MODELOS_NUEVO, modo, modelosCorreccion, estudio, borrador, opciones });
       const ms = Date.now() - t0;
       if (admin) return res.json(Object.assign(r, { ms }));
@@ -254,6 +261,23 @@ module.exports = function (app, { generarConModelos }) {
       const status = e.status || (e.response && e.response.status);
       if (status === 503 || status === 429) return res.status(503).json({ error: 'Gemini está muy ocupado. Prueba de nuevo en unos segundos.', reintentar: true });
       console.error('Traductor:', e); res.status(500).json(Object.assign({ error: 'No se pudo traducir.' }, modelo ? { modelo, detalle: status || 'error' } : {}));
+    }
+  });
+  // «¿Qué dice exactamente?» (26-dic-2026; aprobado por Rubén en «Revisión del traductor», d5): el gujarati de vuelta al español, literal,
+  // sin que Gemini vea el original. Cuenta como una traducción para quien tenga límite.
+  app.post('/api/vuelta', acceso(), listo, async (req, res) => {
+    const l = (Array.isArray((req.body || {}).oraciones) ? req.body.oraciones : [(req.body || {}).texto]).map(x => String(x || '').replace(/\s+/g, ' ').trim()).filter(x => palabrasGu(x));
+    if (!l.length) return res.status(400).json({ error: 'Falta el texto en gujarati.' });
+    if (l.length > 60 || l.join(' ').length > 6000) return res.status(400).json({ error: 'El texto es muy largo.' });
+    const u = req.usuario.u, lim = limiteDe(req), t0 = Date.now();
+    if (lim !== null && usados(u) >= lim) return res.status(429).json({ error: `Llegaste al límite de ${lim} traducciones de hoy. Mañana puedes seguir.`, restantes: 0 });
+    if (lim !== null) sumar(u, 1);
+    try { const r = await V3.vuelta({ oraciones: l, generarConModelos, modelos: MODELOS_NUEVO, N: Traductor.nuevo }); res.json(Object.assign(r, { restantes: restantes(req), ms: Date.now() - t0 })); }
+    catch (e) {
+      if (lim !== null) sumar(u, -1);
+      const status = e.status || (e.response && e.response.status);
+      if (status === 503 || status === 429) return res.status(503).json({ error: 'Gemini está muy ocupado. Prueba de nuevo en unos segundos.', reintentar: true });
+      console.error('Traductor, de vuelta:', e); res.status(500).json({ error: 'No se pudo traducir de vuelta.' });
     }
   });
   app.get('/api/lexico', acceso(), listo, (req, res) => {
@@ -283,7 +307,7 @@ module.exports = function (app, { generarConModelos }) {
     if (nota !== undefined) e.nota = String(nota);
     e.fecha = new Date().toISOString().slice(0, 10);
     try { guardarLexico(); } catch (err) { return res.status(500).json({ error: 'No se pudo guardar el léxico.' }); }
-    D.an = Analizador.crear(D.morf, D.lexico); D.rev = Revisor.crear({ lexico: D.lexico, analizador: D.an, memoria: D.mem }); D.idxEs = null; D.idx2 = null;
+    D.an = Analizador.crear(D.morf, D.lexico); D.rev = Revisor.crear({ lexico: D.lexico, analizador: D.an, memoria: D.mem, libros: V3.LIBROS }); D.idxEs = null; D.idx2 = null;
     res.json({ ok: true, entrada: e });
   });
   // Reglas en línea (3-dic-2026): Rubén registra «no usar X → usar Y» desde la pestaña Léxico. Se guardan en lexico.json
@@ -291,8 +315,10 @@ module.exports = function (app, { generarConModelos }) {
   const SUFIJOS = '(?:થી|માં|ને|નો|ની|નું|ના|એ|ો|ા|ી|ું|ોને|ોનો|ોની|ોનું|ોના|ોમાં|ોથી)?';
   const escRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const soloGu = s => /^[઀-૿‌‍ ]+$/.test(s);
-  const reconstruir = () => { D.an = Analizador.crear(D.morf, D.lexico); D.rev = Revisor.crear({ lexico: D.lexico, analizador: D.an, memoria: D.mem }); D.idxEs = null; D.idx2 = null; };
-  app.get('/api/reglas', acceso(), listo, (req, res) => res.json({ reglas: (D.lexico.reglas || []).map(r => ({ id: r.id, mal: r.mal, bien: r.bien, gravedad: r.gravedad, motivo: r.motivo, fecha: r.fecha || '', en_linea: String(r.id).startsWith('u-r-') })) }));
+  const reconstruir = () => { D.an = Analizador.crear(D.morf, D.lexico); D.rev = Revisor.crear({ lexico: D.lexico, analizador: D.an, memoria: D.mem, libros: V3.LIBROS }); D.idxEs = null; D.idx2 = null; };
+  app.get('/api/reglas', acceso(), listo, (req, res) => res.json({ reglas: (D.lexico.reglas || []).map(r => ({ id: r.id, mal: r.mal, bien: r.bien, gravedad: r.gravedad, motivo: r.motivo, fecha: r.fecha || '', en_linea: String(r.id).startsWith('u-r-') })),
+    // y las que salieron de contar nuestras publicaciones (26-dic-2026), con sus cuentas
+    publicaciones: V3.noUsamos() }));
   app.post('/api/reglas', acceso(true), listo, (req, res) => {
     const b = req.body || {}, limpiar = x => String(x || '').trim().replace(/\s+/g, ' ');
     const mal = limpiar(b.mal), bien = limpiar(b.bien), es = limpiar(b.es).slice(0, 120), motivo = limpiar(b.motivo).slice(0, 300);

@@ -10,8 +10,10 @@
     for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
     return d[m][n];
   }
-  function crear({ lexico, analizador, memoria }) {
+  // libros (26-dic-2026): además de la tabla del léxico, cómo se escriben hoy en los estudios (ગણ., હબા., પ્રે.કા.)
+  function crear({ lexico, analizador, memoria, libros: deHoy }) {
     const libros = new Set();
+    for (const g of deHoy || []) { libros.add(g); libros.add(g.replace(/\.$/, '')); }
     for (const l of (lexico.libros_biblicos || [])) for (const g of l.gu) { libros.add(g); libros.add(g.replace(/\.$/, '')); }
     const lista = [...libros];
     const parecido = a => { let mejor = null, d = 99; for (const b of lista) { const x = lev(a, b); if (x < d) { d = x; mejor = b; } } return d <= 2 ? mejor : null; };
@@ -20,7 +22,7 @@
       texto = String(texto || '');
       const obs = [], an = analizador.analizar(texto);
       for (const a of an.avisos) obs.push({ tipo: 'termino', gravedad: a.gravedad, pos: a.pos, encontrado: a.encontrado, sugerencia: a.sugerencia.join(' o '), explicacion: a.motivo, ejemplo: a.gravedad === 'nota' ? null : ejemplo(a.sugerencia[0]) });
-      for (const m of texto.matchAll(/((?:[૧-૩] )?[\u0A80-\u0AFF]+\.?)\s([૦-૯0-9]+):([૦-૯0-9]+)/g)) {
+      for (const m of texto.matchAll(/((?:[૧-૩] )?(?:[\u0A80-\u0AFF]+\.)*[\u0A80-\u0AFF]+\.?)\s([૦-૯0-9]+):([૦-૯0-9]+)/g)) {
         const lib = m[1];
         if (!libros.has(lib) && !libros.has(lib.replace(/\.$/, ''))) {
           const p = parecido(lib);

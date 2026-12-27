@@ -95,7 +95,7 @@ td input.lx-es{min-width:12em;font-size:15px;padding:6px 8px}
         <div class="fila" id="est-fila" hidden><label for="est-parrafo">Mi comentario es del párrafo</label><select id="est-parrafo"></select></div></div>
       <div class="caja est-op"><label class="chk"><input type="checkbox" id="mej-usar"> Ya tengo una traducción y quiero mejorarla</label>
         <div id="mej-campo" hidden><label for="t-borrador">El gujarati que te dio Gemini u otro traductor</label><textarea id="t-borrador" lang="gu" placeholder="Pega aquí la traducción en gujarati."></textarea></div></div>
-      <div class="fila"><button class="btn pri" id="b-traducir">Traducir</button><span class="estado" id="e-traducir"></span></div><p class="es" id="cupo" hidden></p><div id="r-traducir"></div></div>
+      <div class="fila"><button class="btn pri" id="b-traducir">Traducir</button><span class="estado" id="e-traducir"></span></div><p class="es" id="cupo" hidden></p><div data-ay-aqui></div><div id="r-traducir"></div></div>
     <div data-p="revisar" hidden><label for="t-gu">Texto en gujarati</label><textarea id="t-gu" lang="gu"></textarea>
       <div class="fila"><button class="btn pri" id="b-revisar">Revisar</button><span class="estado" id="e-revisar"></span></div><div id="r-revisar"></div></div>
     <div data-p="analizar" hidden><label for="t-an">Material nuevo en gujarati</label><textarea id="t-an" lang="gu" placeholder="Pega un párrafo o un estudio entero: verás qué palabras ya están validadas y cuáles son nuevas."></textarea>
@@ -139,6 +139,9 @@ td input.lx-es{min-width:12em;font-size:15px;padding:6px 8px}
       <div class="fila"><button class="btn" id="b-bajar">Descargar el léxico</button><a id="a-bajar" hidden>lexico.json</a></div></div>
   </section>
 </div></main>
+<!-- «(suena como: …)»: el mismo programa del curso (27-dic-2026) -->
+<script src="https://piensaengujarati.com/romanizar.js"></script>
+<script src="https://piensaengujarati.com/suena.js" data-para="traductor"></script>
 <script>
 {
 const $ = s => document.querySelector(s);

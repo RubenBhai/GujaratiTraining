@@ -23,8 +23,8 @@ header p{margin:4px 0 0;color:#fbe9ef;font-size:15px}
 .cuenta{font:600 14px/1 "Hind Vadodara",sans-serif;min-height:38px;padding:0 14px;border-radius:8px;border:1.5px solid #fbe9ef;background:transparent;color:#fff;cursor:pointer;flex:none}
 nav{display:flex;gap:6px;flex-wrap:wrap;margin:28px 0 18px}
 nav button,.btn{font:600 15px/1 "Hind Vadodara",sans-serif;min-height:42px;padding:0 16px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-nav button[aria-selected=true]{background:var(--mar);border-color:var(--mar);color:#fff}
-.btn.pri{background:var(--ind);border-color:var(--ind);color:#fff}
+nav button[aria-selected=true]{background:var(--mar);border-color:var(--mar);color:light-dark(#fff,#170d12)}
+.btn.pri{background:var(--ind);border-color:var(--ind);color:light-dark(#fff,#170d12)}
 .btn:disabled{opacity:.5;cursor:wait}
 textarea,input[type=text],input[type=password],input[type=search]{width:100%;font:17px/1.5 "Hind Vadodara",sans-serif;border:1px solid color-mix(in srgb,var(--soft) 45%,transparent);border-radius:8px;padding:10px 12px;background:var(--bg);color:var(--ink)}
 textarea{min-height:140px;resize:vertical}
@@ -45,6 +45,17 @@ h2{font:700 22px/1.2 "Baloo Bhai 2",sans-serif;margin:22px 0 6px}
 #mej-campo label{font-weight:500;font-size:15px;margin:10px 0 6px}#t-borrador{min-height:110px}
 .gu mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 3px}.antes{text-decoration:line-through;opacity:.75}
 .lx-ok{color:var(--ind);font-weight:700}.lx-no{color:var(--mar);font-weight:700}
+.ops{display:grid;gap:12px 24px;margin-top:14px}
+.op>span{display:block;font-weight:600;margin-bottom:6px}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1 1 0;font:600 15px/1.2 "Hind Vadodara",sans-serif;min-height:46px;padding:4px 8px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1.5px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ind);color:light-dark(#fff,#170d12)}
+.seg button:focus-visible{outline:3px solid var(--cur);outline-offset:-3px}
+@media(min-width:760px){.ops{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+.rev-ok{margin:16px 0 0}
+.vu{padding:12px 0;border-top:1px solid var(--line)}.vu:first-of-type{border-top:0;padding-top:4px}.vu .gu{font-size:19px;line-height:1.6}.vu p{margin:4px 0 0}
+.vu details summary{margin-top:6px;min-height:36px;display:flex;align-items:center}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 th{font-size:14px;color:var(--soft);font-weight:600}
@@ -76,7 +87,9 @@ td input.lx-es{min-width:12em;font-size:15px;padding:6px 8px}
   </section>
   <section id="app" hidden>
     <nav role="tablist"><button data-t="traducir" aria-selected="true">Traducir</button><button data-t="revisar">Revisar</button><button data-t="analizar">Analizar</button><button data-t="lexico">Léxico</button><button data-t="curiosos">Para curiosos</button><button data-t="datos">Datos</button></nav>
-    <div data-p="traducir"><p class="es" id="aviso-publico" hidden>Abierto para todos: escribe en español y recibe el gujarati, con el porqué de cada término y una revisión de lo que salió.</p><label for="t-es">Texto en español</label><textarea id="t-es" lang="es" placeholder="Escribe o pega tu comentario en español."></textarea>
+    <div data-p="traducir"><p class="es" id="aviso-publico" hidden>Escribe en español y recibe el gujarati, revisado con las palabras de nuestras publicaciones.</p><label for="t-es">Texto en español</label><textarea id="t-es" lang="es" placeholder="Escribe o pega tu comentario en español."></textarea>
+      <div class="ops"><div class="op"><span id="l-quien">Habla</span><div class="seg" role="group" aria-labelledby="l-quien" data-op="quien"><button type="button" data-v="hermano" aria-pressed="false">Hermano</button><button type="button" data-v="hermana" aria-pressed="false">Hermana</button></div></div>
+        <div class="op"><span id="l-para">Es para</span><div class="seg" role="group" aria-labelledby="l-para" data-op="para"><button type="button" data-v="reunion" aria-pressed="false">Reunión</button><button type="button" data-v="predicacion" aria-pressed="false">Predicación</button><button type="button" data-v="mensaje" aria-pressed="false">Mensaje</button></div></div></div>
       <div class="caja est-op" id="est-caja" hidden><label class="chk"><input type="checkbox" id="est-usar"> Usar palabras del estudio de esta semana</label>
         <p class="es" id="est-semana"></p>
         <div class="fila" id="est-fila" hidden><label for="est-parrafo">Mi comentario es del párrafo</label><select id="est-parrafo"></select></div></div>
@@ -110,7 +123,8 @@ td input.lx-es{min-width:12em;font-size:15px;padding:6px 8px}
         <div class="fila"><label class="chk"><input type="checkbox" id="rg-prohibido"> Prohibida (no solo «mejor no usarla»)</label></div>
         <div class="fila"><button class="btn pri" type="submit">Guardar</button><span class="estado" id="e-regla"></span></div>
       </form>
-      <div id="r-reglas"></div></div>
+      <div id="r-reglas"></div>
+      <details id="d-pub" hidden><summary>Las que salieron de contar nuestras publicaciones (<span id="n-pub"></span>)</summary><div id="r-pub"></div></details></div>
     <div data-p="curiosos" hidden><p class="es">Las cuatro listas de la sección «Para curiosos» del curso. Corrige el significado o el ejemplo y pulsa <b>Guardar</b>: el curso lo muestra la próxima vez que alguien abra la sección. <b>Volver al original</b> deshace tu cambio.</p>
       <div class="fila"><select id="cu-lista" aria-label="Lista"><option value="palabras">Palabras</option><option value="verbos">Verbos compuestos</option><option value="frases">Frases cortas</option><option value="conectores">Conectores</option></select>
         <input id="cu-q" type="search" placeholder="Buscar en gujarati o en español" aria-label="Buscar" style="flex:1 1 220px;width:auto"><span class="estado" id="e-cur"></span></div>
@@ -180,6 +194,40 @@ function observaciones(rv) {
   if (!rv.observaciones.length) return '<p class="es">Sin observaciones.</p>';
   return rv.observaciones.map(o => `<div class="obs ${esc(o.gravedad)}"><b lang="gu">${esc(o.encontrado)}</b>${o.sugerencia ? ' → <b lang="gu">' + esc(o.sugerencia) + '</b>' : ''} <span class="es">(${esc(o.gravedad)})</span><div>${esc(o.explicacion)}</div>${o.ejemplo ? `<div class="es" lang="gu">Ejemplo: ${esc(o.ejemplo.gu)}</div>` : ''}</div>`).join('');
 }
+// Quién habla y para qué es (26-dic-2026): deciden હું ગયો / હું ગઈ y આપણે / અમે. Se recuerdan en el teléfono; tocar el que está puesto lo quita.
+const OP = { quien: '', para: '' };
+function pintarOp(k) { document.querySelectorAll(`[data-op="${k}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === OP[k]))); if (k === 'para') verEstudio(); }
+for (const k of ['quien', 'para']) {
+  try { const v = localStorage.getItem('tr_' + k) || ''; if (document.querySelector(`[data-op="${k}"] [data-v="${CSS.escape(v)}"]`)) OP[k] = v; } catch (e) {}
+  document.querySelector(`[data-op="${k}"]`).addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    OP[k] = OP[k] === b.dataset.v ? '' : b.dataset.v; try { localStorage.setItem('tr_' + k, OP[k]); } catch (e) {} pintarOp(k);
+  });
+}
+// Lo que el programa revisó contra nuestras publicaciones (modo v3). Lo de forma (comillas, lugar de la cita) se arregla sin contarlo.
+function revisado(v, rv) {
+  const gu = x => `<b lang="gu">${esc(x)}</b>`, fila = (clase, titulo, a) => `<div class="obs ${clase}">${titulo ? `<b>${titulo}</b> ` : ''}${a}</div>`;
+  const cambios = (v.cambios || []).filter(c => c.tipo !== 'forma'), queda = v.avisos || [], quedan = new Set(queda.map(a => a.encontrado));
+  const arreglados = v.reparado ? (v.pedido || []).filter(a => !quedan.has(a.encontrado)) : [];
+  const obs = rv.observaciones.filter(o => !quedan.has(o.encontrado) && (admin() || o.tipo !== 'larga'));
+  if (!cambios.length && !queda.length && !arreglados.length && !obs.length) return '<p class="rev-ok"><span class="lx-ok">✓</span> Revisado con nuestras publicaciones: todo bien.</p>';
+  return '<h2>Revisado con nuestras publicaciones</h2>'
+    + cambios.map(c => fila('sugerencia', '', `<span class="antes" lang="gu">${esc(c.antes)}</span> → ${gu(c.despues)}<div class="es">${esc(c.porque)}</div>`)).join('')
+    + arreglados.map(a => fila('sugerencia', '', (a.sugerencia ? `<span class="antes" lang="gu">${esc(a.encontrado)}</span> → ${esc(a.sugerencia)}` : 'Se corrigió una oración.') + `<div class="es">${esc(a.explicacion)}</div>`)).join('')
+    + queda.map(a => fila('revisar', 'Míralo:', (a.encontrado.length < 60 ? gu(a.encontrado) : '') + (a.sugerencia ? ` → ${esc(a.sugerencia)}` : '') + `<div class="es">${esc(a.explicacion)}</div>`)).join('')
+    + (obs.length ? observaciones({ observaciones: obs }) : '');
+}
+// «¿Qué dice exactamente?»: el gujarati de vuelta al español, sin que Gemini vea lo que el hermano escribió, y las dos cosas juntas para comparar.
+async function deVuelta(r) {
+  const caja = $('#r-vuelta'), b = $('#b-vuelta'); b.disabled = true; caja.innerHTML = '<p class="es" role="status">Leyendo el gujarati… unos 10 segundos.</p>';
+  try {
+    const os = (r.oraciones || []).length ? r.oraciones : [{ gu: r.traduccion, es: '' }], v = await api('/api/vuelta', { oraciones: os.map(o => o.gu) });
+    if (!caja.isConnected) return;
+    if (v.restantes !== undefined) cupo(v.restantes);
+    caja.innerHTML = `<div class="caja"><h2 style="margin-top:0">Qué dice exactamente</h2>${v.oraciones.map((o, i) => `<div class="vu"><div class="gu" lang="gu">${esc(o.gu)}</div><p><b>Dice:</b> ${esc(o.es || '(no salió: prueba otra vez)')}</p>${os[i] && os[i].es ? `<p class="es"><b>Escribiste:</b> ${esc(os[i].es)}</p>` : ''}${o.palabras.length ? `<details${v.oraciones.length < 3 ? ' open' : ''}><summary>Palabra por palabra</summary><div class="chips">${o.palabras.map(p => `<span class="chip"><span lang="gu">${esc(p.gu)}</span> ${esc(p.es)}</span>`).join('')}</div></details>` : ''}</div>`).join('')}</div>`;
+    b.hidden = true;
+  } catch (e) { if (caja.isConnected) caja.innerHTML = `<p class="es">${esc(e.message)}</p>`; } finally { b.disabled = false; }
+}
 // 6-dic-2026: lo que el programa comparó con el léxico después de traducir (modo nuevo).
 function compararLexico(l) {
   const gu = x => `<b lang="gu">${esc(x)}</b>`, esp = f => f.esperado.map(gu).join(' o ');
@@ -208,23 +256,25 @@ $('#b-traducir').addEventListener('click', ev => ocupado(ev.target, $('#e-traduc
   if (mejorar && !borrador) { $('#t-borrador').focus(); throw new Error('Pega el gujarati de la traducción que quieres mejorar.'); }
   $('#e-traducir').textContent = mejorar ? 'Mejorando… suele tardar unos 15 segundos.' : 'Traduciendo… suele tardar unos 10 segundos.';
   const conEstudio = !$('#est-caja').hidden && $('#est-usar').checked, parrafo = Number($('#est-parrafo').value) || undefined;
-  const r = await api('/api/traducir', Object.assign({ texto: $('#t-es').value }, conEstudio ? { estudio: true, parrafo } : {}, mejorar ? { borrador } : {}));
+  const r = await api('/api/traducir', Object.assign({ texto: $('#t-es').value }, OP.quien ? { quien: OP.quien } : {}, OP.para ? { para: OP.para } : {}, conEstudio ? { estudio: true, parrafo } : {}, mejorar ? { borrador } : {}));
   const m = r.mejora, cambios = m ? (m.cambios || []) : [];
   const queCambio = !m ? '' : (m.sin_cambios ? '<p class="es"><b>Tu traducción ya estaba bien:</b> no hizo falta cambiar nada.</p>'
     : '<h2>Qué cambió</h2>' + (cambios.length ? cambios.map(c => `<div class="obs sugerencia">${c.antes ? `<span class="antes" lang="gu">${esc(c.antes)}</span> → ` : ''}<b lang="gu">${esc(c.despues)}</b><div>${esc(c.por_que)}</div></div>`).join('') : '<p class="es">Lo resaltado arriba es lo que cambió.</p>'));
   if (r.restantes !== undefined) cupo(r.restantes);
   const e = r.estudio, deEstudio = !e ? '' : `<p class="es">Con el estudio de esta semana${e.parrafo ? `, párrafo ${esc(e.parrafo)}${e.elegido ? '' : ' (el más parecido a tu comentario)'}` : ': no encontré a qué párrafo corresponde; elige el número y traduce de nuevo'}.</p>`;
   const ejemplos = r.ejemplos || [];
-  $('#r-traducir').innerHTML = `<div class="caja"><div class="gu" lang="gu" id="salida" style="white-space:pre-wrap">${m && !m.sin_cambios ? resaltar(borrador, r.traduccion) : esc(r.traduccion)}</div><div class="fila"><button class="btn" id="b-copiar">Copiar</button><span class="estado" id="e-copiar"></span>${m && !m.sin_cambios ? '<span class="estado">Lo resaltado es lo que cambió.</span>' : ''}</div></div>${deEstudio}${queCambio}
+  $('#r-traducir').innerHTML = `<div class="caja"><div class="gu" lang="gu" id="salida" style="white-space:pre-wrap">${m && !m.sin_cambios ? resaltar(borrador, r.traduccion) : esc(r.traduccion)}</div><div class="fila"><button class="btn" id="b-copiar">Copiar</button><button class="btn" id="b-vuelta" type="button">¿Qué dice exactamente?</button><span class="estado" id="e-copiar"></span>${m && !m.sin_cambios ? '<span class="estado">Lo resaltado es lo que cambió.</span>' : ''}</div></div><div id="r-vuelta"></div>${deEstudio}${queCambio}
+    ${r.v3 ? revisado(r.v3, r.revision) : ''}
     ${(r.lexico || []).length ? '<h2>Nuestro léxico</h2>' + compararLexico(r.lexico) : ''}
-    ${(r.notas || []).length ? '<h2>Por qué</h2>' + r.notas.map(n => `<div class="obs sugerencia"><span class="es">${esc(n.es)}</span> → <b lang="gu">${esc(n.gu)}</b><div>${esc(n.por_que)}</div></div>`).join('') : ''}
-    <h2>Revisión</h2>${observaciones(r.revision)}${r.revision.nuevas.length ? `<p class="es">Palabras que no están en el léxico: <span lang="gu">${r.revision.nuevas.map(esc).join(', ')}</span></p>` : ''}
-    ${r.terminos.length ? `<h2>${r.modo === 'nuevo' ? 'Vocabulario que recibió Gemini' : 'Términos del léxico'}</h2>${r.modo === 'nuevo' ? `<p class="es">${r.terminos.some(t => t.clase === 'estudio') ? 'Borde rojo: del estudio de esta semana. ' : ''}Borde azul: obligatorio. Amarillo: de la congregación, confirmado en las publicaciones. Punteado: sugerido.</p>` : ''}<div class="chips">${r.terminos.map(t => `<span class="chip ${esc(t.clase || t.estado)}" title="${esc(t.clase || t.estado)}">${esc(t.es)} → <span lang="gu">${esc(t.gu)}</span></span>`).join('')}</div>` : ''}
+    ${(r.notas || []).length ? `<h2>${r.v3 ? 'Ten en cuenta' : 'Por qué'}</h2>` + r.notas.map(n => `<div class="obs sugerencia"><span class="es">${esc(n.es)}</span> → <b lang="gu">${esc(n.gu)}</b><div>${esc(n.por_que)}</div></div>`).join('') : ''}
+    ${r.v3 ? '' : '<h2>Revisión</h2>' + observaciones(r.revision)}${r.revision.nuevas.length && (!r.v3 || admin()) ? `<p class="es">Palabras que no están en el léxico: <span lang="gu">${r.revision.nuevas.map(esc).join(', ')}</span></p>` : ''}
+    ${r.terminos.length ? (r.v3 ? `<details><summary>Vocabulario que recibió Gemini (${r.terminos.length})</summary><p class="es">${r.terminos.some(t => t.clase === 'estudio') ? 'Borde rojo: del estudio de esta semana. ' : ''}Azul: de la congregación. Los demás: así lo dicen las publicaciones.</p>` : `<h2>${r.modo === 'nuevo' ? 'Vocabulario que recibió Gemini' : 'Términos del léxico'}</h2>${r.modo === 'nuevo' ? `<p class="es">${r.terminos.some(t => t.clase === 'estudio') ? 'Borde rojo: del estudio de esta semana. ' : ''}Borde azul: obligatorio. Amarillo: de la congregación, confirmado en las publicaciones. Punteado: sugerido.</p>` : ''}`) + `<div class="chips">${r.terminos.map(t => `<span class="chip ${esc(t.clase === 'nuestro' ? 'obligatorio' : t.clase || t.estado)}" title="${esc(t.clase || t.estado)}">${esc(t.es)} → <span lang="gu">${esc(t.gu)}</span></span>`).join('')}</div>` + (r.v3 ? '</details>' : '') : ''}
     ${ejemplos.length ? `<details><summary>Ejemplos reales que se usaron (${ejemplos.length})</summary>${ejemplos.map(e => `<div class="caja"><div class="gu" lang="gu">${esc(e.gu)}</div><div class="es">${esc(e.es)}</div></div>`).join('')}</details>` : ''}`;
+  $('#b-vuelta').addEventListener('click', () => deVuelta(r));
   $('#b-copiar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(r.traduccion); $('#e-copiar').textContent = 'Copiado.'; } catch (e) { $('#e-copiar').textContent = 'No se pudo copiar: selecciónalo a mano.'; } });
 }));
 $('#b-revisar').addEventListener('click', ev => ocupado(ev.target, $('#e-revisar'), async () => {
-  const r = await api('/api/revisar', { texto: $('#t-gu').value });
+  const r = await api('/api/revisar', { texto: $('#t-gu').value, quien: OP.quien });
   $('#r-revisar').innerHTML = observaciones(r) + (r.nuevas.length ? `<p class="es">Palabras que no están en el léxico: <span lang="gu">${r.nuevas.map(esc).join(', ')}</span></p>` : '');
 }));
 function filaPalabra(u, evitar) {
@@ -294,6 +344,8 @@ async function reglas() {
     $('#r-reglas').innerHTML = r.reglas.length ? `<div class="scroll"><table><thead><tr><th>No usar</th><th>Usar</th><th>Motivo</th><th></th></tr></thead><tbody>${r.reglas.map(x => `<tr>
       <td class="g" lang="gu">${esc(x.mal)}</td><td class="g" lang="gu">${esc((x.bien || []).join(' / '))}</td><td>${esc(x.motivo)}${x.gravedad === 'prohibido' ? ' <span class="pill evitar">Prohibida</span>' : ''}</td>
       <td>${admin() && x.en_linea ? `<button class="btn" type="button" data-quitar="${esc(x.id)}">Quitar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="es">Todavía no hay ninguna.</p>';
+    const pub = r.publicaciones || []; $('#d-pub').hidden = !pub.length; $('#n-pub').textContent = pub.length;
+    $('#r-pub').innerHTML = `<p class="es">El traductor las cambia solo o pide arreglar la oración. Una regla tuya manda sobre estas.</p><div class="scroll"><table><thead><tr><th>No usar</th><th>Usar</th><th>Veces</th></tr></thead><tbody>${pub.map(x => `<tr><td class="g" lang="gu">${esc(x.mal)}</td><td class="g" lang="gu">${esc(x.bien)}</td><td class="es">${x.veces_bien ? `${esc(x.veces_mal || 0)} contra ${esc(x.veces_bien)}` : ''}</td></tr>`).join('')}</tbody></table></div>`;
   } catch (e) { $('#r-reglas').textContent = e.message; }
 }
 $('#f-regla').addEventListener('submit', ev => {
@@ -375,7 +427,7 @@ async function estudio(f) {
   if (!f) {
     const primera = !SEM, elegido = $('#est-parrafo').value;
     SEM = r && r.hay ? r : null;
-    $('#est-caja').hidden = !SEM;
+    verEstudio();
     if (SEM) {
       $('#est-semana').textContent = `«La Atalaya», ${SEM.semana}. Tú escribes el comentario; sale en gujarati con las palabras del estudio.`;
       $('#est-parrafo').innerHTML = '<option value="">que el traductor lo busque</option>' + SEM.parrafos.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
@@ -386,6 +438,8 @@ async function estudio(f) {
   }
   VISTA = r && r.hay ? r : null; pintarEstudio();
 }
+// el estudio es para comentar en la reunión: si es para la predicación o un mensaje, no se ofrece
+function verEstudio() { $('#est-caja').hidden = !SEM || OP.para === 'predicacion' || OP.para === 'mensaje'; }
 $('#est-usar').addEventListener('change', ev => { $('#est-fila').hidden = !ev.target.checked; try { localStorage.setItem('tr_estudio', ev.target.checked ? '1' : '0'); } catch (e) {} });
 function pintarEstudio() {
   const e = VISTA, s = $('#est-seccion');
@@ -443,6 +497,7 @@ $('#b-bajar').addEventListener('click', async () => {
   try { const j = await api('/api/lexico/descargar'); const a = $('#a-bajar'); a.href = URL.createObjectURL(new Blob([JSON.stringify(j)], { type: 'application/json' })); a.download = 'lexico.json'; a.hidden = false; a.textContent = 'Guardar lexico.json (' + j.entradas.length + ' entradas)'; }
   catch (e) { $('#e-datos').textContent = e.message; }
 });
+pintarOp('quien'); pintarOp('para');
 iniciar();
 }
 </script>

@@ -219,7 +219,7 @@ module.exports = function (app, { generarConModelos }) {
   // El modo nuevo usa su propia lista de modelos y hace la corrección de vocabulario con el más rápido.
   // «v3» (26-dic-2026, revisión de Fable; medido contra «nuevo»: 93 de 93 puntos de control contra 59, y ninguna oración dañada por su repaso).
   // Para volver atrás: TRADUCTOR_MODO=nuevo en Railway, o cambiar aquí el modo de todos.
-  const MODOS = ['v3', 'nuevo', 'anterior'], MODO_DE_TODOS = 'nuevo';
+  const MODOS = ['v3', 'nuevo', 'anterior'], MODO_DE_TODOS = 'v3';
   const MODO_TRADUCTOR = MODOS.includes(process.env.TRADUCTOR_MODO) ? process.env.TRADUCTOR_MODO : MODO_DE_TODOS;
   const lista = (v, d) => (v || d).split(',').map(m => m.trim()).filter(Boolean);
   const MODELOS_NUEVO = lista(process.env.TRADUCTOR_MODELOS_NUEVO, 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-2.5-flash');
@@ -260,6 +260,7 @@ module.exports = function (app, { generarConModelos }) {
       if (lim !== null) sumar(u, -1);
       const status = e.status || (e.response && e.response.status);
       if (status === 503 || status === 429) return res.status(503).json({ error: 'Gemini está muy ocupado. Prueba de nuevo en unos segundos.', reintentar: true });
+      if (status === 402) { console.error('Traductor: la cuenta de Gemini se quedó sin saldo (402).'); return res.status(503).json({ error: 'El traductor está en pausa: se acabó el saldo de Gemini. Avísale a Rubén.', sin_saldo: true }); }
       console.error('Traductor:', e); res.status(500).json(Object.assign({ error: 'No se pudo traducir.' }, modelo ? { modelo, detalle: status || 'error' } : {}));
     }
   });
@@ -277,6 +278,7 @@ module.exports = function (app, { generarConModelos }) {
       if (lim !== null) sumar(u, -1);
       const status = e.status || (e.response && e.response.status);
       if (status === 503 || status === 429) return res.status(503).json({ error: 'Gemini está muy ocupado. Prueba de nuevo en unos segundos.', reintentar: true });
+      if (status === 402) { console.error('Traductor: la cuenta de Gemini se quedó sin saldo (402).'); return res.status(503).json({ error: 'El traductor está en pausa: se acabó el saldo de Gemini. Avísale a Rubén.', sin_saldo: true }); }
       console.error('Traductor, de vuelta:', e); res.status(500).json({ error: 'No se pudo traducir de vuelta.' });
     }
   });

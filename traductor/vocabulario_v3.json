@@ -1,6 +1,6 @@
 {
 "generado": "2026-12-26",
-"version": "3.4",
+"version": "3.4.1",
 "nota": "Vocabulario para el modo de comparación v3. Solo palabras y expresiones, nunca oraciones.",
 "nuestro": [
 {
@@ -759,6 +759,12 @@
 "patron": "\\binvestig\\w+",
 "gu": "સંશોધન",
 "nota": "investigar: સંશોધન કરવું"
+},
+{
+"es": "interés, interesado",
+"patron": "\\binteres(ado|ada|ados|adas)?\\b",
+"gu": "રસ",
+"nota": "interesado: રસ ધરાવતા"
 }
 ],
 "seguro": [
@@ -1794,6 +1800,12 @@
 "n": 14
 },
 {
+"es": "eva",
+"gu": "હવા",
+"k": 0,
+"n": 0
+},
+{
 "es": "corinto",
 "gu": "કોરીંથ",
 "k": 0,
@@ -2335,6 +2347,13 @@
 {
 "mal": "યહોવાહ",
 "bien": "યહોવા",
+"como": "directo",
+"forma": "nombre",
+"nota": "ortografía"
+},
+{
+"mal": "હવ્વા",
+"bien": "હવા",
 "como": "directo",
 "forma": "nombre",
 "nota": "ortografía"

@@ -238,7 +238,7 @@ module.exports = function (app, { generarConModelos }) {
       const cuerpo = req.body || {}, eSem = (cuerpo.estudio && modo !== 'anterior') ? ((admin && cuerpo.estudio_f && EST.find(x => x.f === String(cuerpo.estudio_f))) || estudioDeHoy()) : null;
       const estudio = eSem ? Estudio.contexto(eSem, D, EST_C, texto, cuerpo.parrafo) : null;
       // «v3» (26-dic-2026): modo de comparación de la revisión de Fable. Recibe quién habla y para qué es; no cambia nada para quien no lo pide.
-      const opciones = { quien: String(cuerpo.quien || ''), para: String(cuerpo.para || ''), ejemplos: cuerpo.ejemplos === true, reparar: cuerpo.reparar !== false };
+      const opciones = { quien: String(cuerpo.quien || ''), para: String(cuerpo.para || ''), ejemplos: cuerpo.ejemplos === true, reparar: cuerpo.reparar !== false, pensar: String(cuerpo.pensar || '') };
       const r = await Traductor.traducir({ texto, D, generarConModelos, modelo, modelos: modo === 'anterior' ? MODELOS_TRADUCTOR : MODELOS_NUEVO, modo, modelosCorreccion, estudio, borrador, opciones });
       const ms = Date.now() - t0;
       if (admin) return res.json(Object.assign(r, { ms }));

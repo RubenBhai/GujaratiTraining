@@ -38,7 +38,7 @@
 //   - las citas van después del punto, como en las publicaciones (357 de 361), y el caso pegado a la cifra (૨૪:૧૪માં, 18 de 18);
 //   - la pestaña Revisar usa el mismo repaso (revisar), y Gemini ya no devuelve la lista de términos, que nadie usaba.
 const V = require('./vocabulario_v3.json');
-const VERSION = '3.4.1';
+const VERSION = '3.4.2';
 const GJ = '\\u0A80-\\u0AFF\\u200C\\u200D';
 const sinTilde = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u0302\u0304-\u036f]/g, '').normalize('NFC');
 const NUESTRO = V.nuestro.map(x => Object.assign({}, x, { rx: new RegExp(x.patron, 'g') }));

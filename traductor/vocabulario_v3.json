@@ -1,6 +1,6 @@
 {
-"generado": "2026-12-26",
-"version": "3.4.1",
+"generado": "2026-12-28",
+"version": "3.4.2",
 "nota": "Vocabulario para el modo de comparación v3. Solo palabras y expresiones, nunca oraciones.",
 "nuestro": [
 {
@@ -26,7 +26,7 @@
 },
 {
 "es": "superintendente de circuito",
-"patron": "superintendente de circuito",
+"patron": "superintendentes? de circuito",
 "gu": "સરકીટ નિરીક્ષક",
 "nota": "",
 "veces": 6
@@ -355,7 +355,7 @@
 },
 {
 "es": "sitio de internet",
-"patron": "sitio (de internet|web)",
+"patron": "sitios? (de internet|web)",
 "gu": "વેબસાઇટ",
 "nota": "",
 "veces": 8
@@ -577,8 +577,9 @@
 {
 "es": "generalmente",
 "patron": "\\b(generalmente|por lo general)\\b",
-"gu": "મોટે ભાગે",
-"nota": "Rubén, 3-dic"
+"gu": "મોટા ભાગે",
+"nota": "",
+"veces": 18
 },
 {
 "es": "sin embargo",
@@ -635,10 +636,10 @@
 "nota": "Rubén, 26-dic"
 },
 {
-"es": "comentario (en la reunión)",
+"es": "comentario (el que una persona da en la reunión)",
 "patron": "\\bcomentarios?\\b",
 "gu": "જવાબ",
-"nota": "dar un comentario: જવાબ આપવો; Rubén, 26-dic"
+"nota": "dar un comentario: જવાબ આપવો"
 },
 {
 "es": "reunión para predicar",
@@ -765,6 +766,81 @@
 "patron": "\\binteres(ado|ada|ados|adas)?\\b",
 "gu": "રસ",
 "nota": "interesado: રસ ધરાવતા"
+},
+{
+"es": "comentario escrito (el que acompaña al texto diario, o el de La Atalaya o un libro)",
+"patron": "\\bcomentarios?\\b(?:(?=.*\\b(?:textos?|versiculos?|atalaya|folleto|revista|libro|publicacion|escrit[oa]s?|impres[oa]s?)\\b)|(?<=\\b(?:textos?|versiculos?|atalaya|folleto|revista|libro|publicacion)\\b.*))",
+"gu": "માહિતી",
+"nota": "nunca જવાબ, que es una respuesta",
+"veces": 98
+},
+{
+"es": "amor leal",
+"patron": "amor(es)? leal(es)?",
+"gu": "અતૂટ પ્રેમ",
+"nota": "",
+"veces": 17
+},
+{
+"es": "Padre celestial",
+"patron": "padre celestial",
+"gu": "પિતા યહોવા",
+"nota": "",
+"veces": 20
+},
+{
+"es": "asegurar (decir que algo es cierto)",
+"patron": "\\basegur(ar|o|a|an|aron|aba|aban|amos|ado)\\b(?! de\\b)",
+"gu": "ખાતરી આપવી",
+"nota": "",
+"veces": 75
+},
+{
+"es": "sacar provecho",
+"patron": "\\bprovecho\\b",
+"gu": "ફાયદો મેળવવો",
+"nota": "",
+"veces": 96
+},
+{
+"es": "sugerencia",
+"patron": "\\bsugerencias?\\b",
+"gu": "સૂચન",
+"nota": "plural: સૂચનો; સૂચના es una instrucción",
+"veces": 25
+},
+{
+"es": "titulado",
+"patron": "\\btitulad[oa]s?\\b",
+"gu": "નામનું",
+"nota": "delante de la cosa y concordando con ella: “…” નામનો લેખ, નામની પુસ્તિકા, નામનું પુસ્તક",
+"veces": 97
+},
+{
+"es": "Guía de estudio para los testigos de Jehová",
+"patron": "guia de (estudio|investigacion)",
+"gu": "સંશોધન માર્ગદર્શિકા",
+"nota": ""
+},
+{
+"es": "BIBLIOTECA EN LÍNEA Watchtower",
+"patron": "biblioteca en linea",
+"gu": "વૉચટાવર ઓનલાઇન લાઇબ્રેરી",
+"nota": ""
+},
+{
+"es": "Examinemos las Escrituras todos los días (el folleto)",
+"patron": "examin(emos|ando) las escrituras|folleto examinemos",
+"gu": "દરરોજ શાસ્ત્રવચનો તપાસવાં",
+"nota": "solo si es el nombre del folleto",
+"veces": 6
+},
+{
+"es": "bereanos",
+"patron": "\\bbereanos?\\b",
+"gu": "બેરીઆના લોકો",
+"nota": "",
+"veces": 12
 }
 ],
 "seguro": [
@@ -1900,6 +1976,12 @@
 "gu": "અંત્યોખ",
 "k": 0,
 "n": 0
+},
+{
+"es": "berea",
+"gu": "બેરીઆ",
+"k": 0,
+"n": 12
 }
 ],
 "no_usamos": [
@@ -2354,6 +2436,61 @@
 {
 "mal": "હવ્વા",
 "bien": "હવા",
+"como": "directo",
+"forma": "nombre",
+"nota": "ortografía"
+},
+{
+"mal": "વફાદાર પ્રેમ",
+"bien": "અતૂટ પ્રેમ",
+"veces_mal": 0,
+"veces_bien": 17,
+"como": "directo",
+"forma": "nombre"
+},
+{
+"mal": "સ્વર્ગીય પિતા",
+"bien": "પિતા યહોવા (si la oración ya dice યહોવા, solo પિતા)",
+"ver_bien": "પિતા યહોવા",
+"veces_mal": 0,
+"veces_bien": 20,
+"como": "aviso",
+"forma": "nombre"
+},
+{
+"mal": "ભરોસો(?: પણ)? આપ",
+"ver": "ભરોસો આપવો",
+"bien": "ખાતરી આપવી",
+"veces_mal": 0,
+"veces_bien": 2,
+"como": "aviso",
+"forma": "patron"
+},
+{
+"mal": "બેરિયા|બેરીયા",
+"ver": "બેરિયા",
+"bien": "બેરીઆ",
+"como": "directo",
+"forma": "nombre",
+"nota": "ortografía"
+},
+{
+"mal": "વોચટાવર",
+"bien": "વૉચટાવર",
+"como": "directo",
+"forma": "nombre",
+"nota": "ortografía"
+},
+{
+"mal": "લાયબ્રેરી",
+"bien": "લાઇબ્રેરી",
+"como": "directo",
+"forma": "nombre",
+"nota": "ortografía"
+},
+{
+"mal": "સંશોધન ગાઇડ",
+"bien": "સંશોધન માર્ગદર્શિકા",
 "como": "directo",
 "forma": "nombre",
 "nota": "ortografía"

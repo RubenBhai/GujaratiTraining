@@ -38,7 +38,7 @@
 //   - las citas van después del punto, como en las publicaciones (357 de 361), y el caso pegado a la cifra (૨૪:૧૪માં, 18 de 18);
 //   - la pestaña Revisar usa el mismo repaso (revisar), y Gemini ya no devuelve la lista de términos, que nadie usaba.
 const V = require('./vocabulario_v3.json');
-const VERSION = '3.4.2';
+const VERSION = '3.4.3';
 const GJ = '\\u0A80-\\u0AFF\\u200C\\u200D';
 const sinTilde = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u0302\u0304-\u036f]/g, '').normalize('NFC');
 const NUESTRO = V.nuestro.map(x => Object.assign({}, x, { rx: new RegExp(x.patron, 'g') }));
@@ -201,11 +201,14 @@ function fuera(gu, N, an) { const r = []; for (const w of new Set(N.palabrasGu(g
 // ¿Es la errata de una palabra de las publicaciones? Solo tres clases, las que no dejan duda: dos letras cambiadas de lugar (વાહલાં → વહાલાં),
 // una vocal corta por la larga (માનૂં → માનું) o una consonante doble que falta (મુદા → મુદ્દા). La palabra buena tiene que estar TAL CUAL
 // en las publicaciones, y ser una sola.
+// 28-dic (3.4.3): el cambio de lugar solo vale para la vocal que se corre al otro lado de હ (વાહલા, પેહલો) o que qued? al principio de la palabra. Con cualquier otro
+// par sale otra palabra buena: હવાલા (referencia) → વહાલા (querido), મનાવું (celebro) → માનવું (creer).
+const SIGNO = /[\u0A81-\u0A83\u0ABE-\u0ACD]/;
 function errata(w) {
   if (w.length < 4) return '';
   const s = [...w], c = new Set();
   if (s.length >= 5) {
-    for (let i = 0; i < s.length - 1; i++) { const t = s.slice(); [t[i], t[i + 1]] = [t[i + 1], t[i]]; const x = t.join(''); if (x !== w && PALABRAS.has(x)) c.add(x); }
+    for (let i = 0; i < s.length - 1; i++) { if (!(i === 0 && SIGNO.test(s[0])) && !(SIGNO.test(s[i]) && s[i + 1] === 'હ') && !(s[i] === 'હ' && SIGNO.test(s[i + 1]))) continue; const t = s.slice(); [t[i], t[i + 1]] = [t[i + 1], t[i]]; const x = t.join(''); if (x !== w && PALABRAS.has(x)) c.add(x); }
     for (let i = 0; i < s.length; i++) if (PAR_VOCAL[s[i]]) { const t = s.slice(); t[i] = PAR_VOCAL[s[i]]; const x = t.join(''); if (PALABRAS.has(x)) c.add(x); }
   }
   for (let i = 0; i < s.length; i++) if (/[\u0A95-\u0AB9]/.test(s[i])) { const t = s.slice(); t.splice(i + 1, 0, '્', s[i]); const x = t.join(''); if (PALABRAS.has(x)) c.add(x); }
